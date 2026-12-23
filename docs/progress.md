@@ -14,9 +14,14 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M7 (`v0.6.0`)** — Live session timer (synced with sidebar), Analytics breakdown & Settings view.
 - [x] **M8 (`v0.7.0`)** — Tauri v2 integration for Linux desktop & Android native builds + app icons.
 - [x] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
-- [ ] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
+- [x] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
 
 ## Changelog
+
+### `v1.0.0`
+- Configured GitHub Actions release workflow (`.github/workflows/release.yml`) triggered on `main`: commit-based release notes, signed Linux `.AppImage`/`.deb`, signed Android `.apk`, `latest.json`, and `android-latest.json`.
+- Deployed web app to Vercel (`https://reap-chi.vercel.app` / `https://remot-app.vercel.app`).
+- Reached `v1.0.0` production release across Web, Linux Desktop, and Android.
 
 ### `v0.8.0`
 - Added Tauri v2 desktop (`linux`) and Android (`aarch64-linux-android`) native projects with generated icons and cfg-gated desktop plugins.
