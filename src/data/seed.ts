@@ -3,36 +3,38 @@ import type {
   AppState,
   BillingType,
   PayoutCycle,
-  Platform,
-  PlatformColor,
+  Project,
+  ProjectColor,
   Sector,
   WorkEntry,
   WorkStatus,
 } from "../types";
 
 export const DEFAULT_AI_SETTINGS: AiSettings = {
-  provider: "openai",
-  model: "gpt-4o-mini",
+  provider: "gemini",
+  model: "gemini-2.5-flash-lite",
   customModel: "",
   useCustomModel: false,
   apiKey: "",
   baseUrl: "",
 };
 
-export interface PlatformPreset {
+export interface ProjectPreset {
   name: string;
+  platform: string;
   sector: Sector;
   billingType: BillingType;
   defaultRate: number;
   feePercent: number;
   payoutCycle: PayoutCycle;
-  color: PlatformColor;
+  color: ProjectColor;
   portalUrl: string;
 }
 
-export const PLATFORM_PRESETS: PlatformPreset[] = [
+export const PROJECT_PRESETS: ProjectPreset[] = [
   {
     name: "Outlier",
+    platform: "Outlier",
     sector: "AI Training",
     billingType: "hourly",
     defaultRate: 30,
@@ -43,6 +45,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "DataAnnotation",
+    platform: "DataAnnotation",
     sector: "AI Training",
     billingType: "hourly",
     defaultRate: 25,
@@ -53,6 +56,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "AppenExperts",
+    platform: "AppenExperts",
     sector: "Data Annotation",
     billingType: "hourly",
     defaultRate: 18,
@@ -63,6 +67,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Scale AI",
+    platform: "Scale AI",
     sector: "AI Training",
     billingType: "task",
     defaultRate: 14,
@@ -73,6 +78,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Remotasks",
+    platform: "Remotasks",
     sector: "Data Annotation",
     billingType: "task",
     defaultRate: 12,
@@ -83,6 +89,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Alignerr",
+    platform: "Alignerr",
     sector: "AI Training",
     billingType: "hourly",
     defaultRate: 35,
@@ -93,6 +100,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Stellar AI",
+    platform: "Stellar AI",
     sector: "AI Training",
     billingType: "hourly",
     defaultRate: 25,
@@ -103,6 +111,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Mercor",
+    platform: "Mercor",
     sector: "AI Training",
     billingType: "hourly",
     defaultRate: 50,
@@ -113,6 +122,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "TELUS Digital",
+    platform: "TELUS Digital",
     sector: "Data Annotation",
     billingType: "hourly",
     defaultRate: 16,
@@ -123,6 +133,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "OneForma",
+    platform: "OneForma",
     sector: "Data Annotation",
     billingType: "task",
     defaultRate: 10,
@@ -133,6 +144,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Welocalize",
+    platform: "Welocalize",
     sector: "Data Annotation",
     billingType: "hourly",
     defaultRate: 15,
@@ -143,6 +155,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Upwork",
+    platform: "Upwork",
     sector: "Freelance",
     billingType: "hourly",
     defaultRate: 45,
@@ -153,6 +166,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Fiverr",
+    platform: "Fiverr",
     sector: "Freelance",
     billingType: "project",
     defaultRate: 150,
@@ -163,6 +177,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Toptal",
+    platform: "Toptal",
     sector: "Development",
     billingType: "hourly",
     defaultRate: 75,
@@ -173,6 +188,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Freelancer",
+    platform: "Freelancer",
     sector: "Freelance",
     billingType: "project",
     defaultRate: 120,
@@ -183,6 +199,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Prolific",
+    platform: "Prolific",
     sector: "Testing",
     billingType: "task",
     defaultRate: 8,
@@ -193,6 +210,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "UserTesting",
+    platform: "UserTesting",
     sector: "Testing",
     billingType: "task",
     defaultRate: 10,
@@ -203,6 +221,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "uTest",
+    platform: "uTest",
     sector: "Testing",
     billingType: "task",
     defaultRate: 12,
@@ -213,6 +232,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Clickworker",
+    platform: "Clickworker",
     sector: "Data Annotation",
     billingType: "task",
     defaultRate: 6,
@@ -223,6 +243,7 @@ export const PLATFORM_PRESETS: PlatformPreset[] = [
   },
   {
     name: "Direct Client",
+    platform: "Direct Client",
     sector: "Consulting",
     billingType: "project",
     defaultRate: 400,
@@ -250,7 +271,7 @@ function monthsAgoIso(months: number, day: number): string {
 
 function makeEntry(
   id: string,
-  platform: Platform,
+  project: Project,
   title: string,
   date: string,
   hours: number,
@@ -259,14 +280,14 @@ function makeEntry(
   status: WorkStatus
 ): WorkEntry {
   const gross =
-    platform.billingType === "hourly"
+    project.billingType === "hourly"
       ? Number((hours * rate).toFixed(2))
       : Number((quantity * rate).toFixed(2));
-  const fee = Number(((gross * platform.feePercent) / 100).toFixed(2));
+  const fee = Number(((gross * project.feePercent) / 100).toFixed(2));
   const net = Number((gross - fee).toFixed(2));
   return {
     id,
-    platformId: platform.id,
+    projectId: project.id,
     title,
     date,
     hours,
@@ -283,7 +304,7 @@ function makeEntry(
 
 export function createEmptyState(): AppState {
   return {
-    platforms: [],
+    projects: [],
     entries: [],
     timer: null,
     settings: {
@@ -301,10 +322,11 @@ export function createEmptyState(): AppState {
 
 export function createSeedState(): AppState {
   const now = new Date().toISOString();
-  const platforms: Platform[] = [
+  const projects: Project[] = [
     {
-      id: "plt-outlier",
+      id: "prj-outlier",
       name: "Outlier",
+      platform: "Outlier",
       sector: "AI Training",
       billingType: "hourly",
       defaultRate: 32,
@@ -316,8 +338,9 @@ export function createSeedState(): AppState {
       createdAt: now,
     },
     {
-      id: "plt-upwork",
+      id: "prj-upwork",
       name: "Upwork",
+      platform: "Upwork",
       sector: "Freelance",
       billingType: "hourly",
       defaultRate: 48,
@@ -329,8 +352,9 @@ export function createSeedState(): AppState {
       createdAt: now,
     },
     {
-      id: "plt-appen",
+      id: "prj-appen",
       name: "AppenExperts",
+      platform: "AppenExperts",
       sector: "Data Annotation",
       billingType: "hourly",
       defaultRate: 19,
@@ -342,8 +366,9 @@ export function createSeedState(): AppState {
       createdAt: now,
     },
     {
-      id: "plt-dataann",
+      id: "prj-dataann",
       name: "DataAnnotation",
+      platform: "DataAnnotation",
       sector: "AI Training",
       billingType: "hourly",
       defaultRate: 25,
@@ -355,8 +380,9 @@ export function createSeedState(): AppState {
       createdAt: now,
     },
     {
-      id: "plt-direct",
+      id: "prj-direct",
       name: "Direct Client",
+      platform: "Direct Client",
       sector: "Consulting",
       billingType: "project",
       defaultRate: 450,
@@ -369,7 +395,7 @@ export function createSeedState(): AppState {
     },
   ];
 
-  const [outlier, upwork, appen, dataann, direct] = platforms;
+  const [outlier, upwork, appen, dataann, direct] = projects;
 
   const entries: WorkEntry[] = [
     // Current month entries
@@ -419,7 +445,7 @@ export function createSeedState(): AppState {
   ];
 
   return {
-    platforms,
+    projects,
     entries,
     timer: null,
     settings: {

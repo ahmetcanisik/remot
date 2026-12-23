@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { CheckCircle2, Download, Upload } from "lucide-react";
 import { useApp } from "../store/AppContext";
 import { downloadTextFile, entriesToCsv, formatCurrency } from "../lib/analytics";
-import { PLATFORM_COLORS } from "../types";
+import { PROJECT_COLORS } from "../types";
+import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
 interface PayoutsPageProps {
   onOpenImport: () => void;
@@ -9,7 +11,9 @@ interface PayoutsPageProps {
 
 export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
   const { state, setEntryStatus } = useApp();
-  const platformMap = new Map(state.platforms.map((p) => [p.id, p]));
+  const [pendingPage, setPendingPage] = useState(1);
+  const [paidPage, setPaidPage] = useState(1);
+  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
   const ym = new Date().toISOString().slice(0, 7);
 
   const pending = state.entries
@@ -20,6 +24,9 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
     .filter((e) => e.status === "paid")
     .sort((a, b) => (b.paidAt ?? b.date).localeCompare(a.paidAt ?? a.date));
 
+  const pagedPending = paginate(pending, pendingPage, PAGE_SIZE);
+  const pagedPaid = paginate(paid, paidPage, PAGE_SIZE);
+
   const pendingTotal = pending.reduce((s, e) => s + e.netAmount, 0);
   const clearedMonth = paid
     .filter((e) => (e.paidAt ?? e.date).startsWith(ym))
@@ -28,7 +35,7 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
   const netTotal = paid.reduce((s, e) => s + e.netAmount, 0);
 
   const handleExportCsv = () => {
-    const csv = entriesToCsv(state.entries, state.platforms);
+    const csv = entriesToCsv(state.entries, state.projects);
     downloadTextFile(
       `remot-payouts-${new Date().toISOString().slice(0, 10)}.csv`,
       csv,
@@ -117,10 +124,11 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
             All payouts cleared.
           </div>
         ) : (
-          <div className="divide-y divide-[var(--t-divider)]">
-            {pending.map((e) => {
-              const p = platformMap.get(e.platformId);
-              const color = PLATFORM_COLORS[p?.color ?? "lavender"];
+          <>
+            <div className="divide-y divide-[var(--t-divider)]">
+              {pagedPending.items.map((e) => {
+              const p = projectMap.get(e.projectId);
+              const color = PROJECT_COLORS[p?.color ?? "lavender"];
               return (
                 <div key={e.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -133,7 +141,8 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
                         {e.title}
                       </div>
                       <div className="text-[11px] text-[var(--t-muted)]">
-                        {p?.name ?? "Unknown"} · {e.date}
+                        {p?.name ?? "Unknown"}
+                        {p?.platform && p.platform !== p.name ? ` (${p.platform})` : ""} · {e.date}
                       </div>
                     </div>
                   </div>
@@ -152,7 +161,15 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
                 </div>
               );
             })}
-          </div>
+            </div>
+            <Pagination
+              page={pagedPending.safePage}
+              totalItems={pending.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPendingPage}
+              className="mt-2 pt-3.5"
+            />
+          </>
         )}
       </div>
 
@@ -164,9 +181,10 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
             No cleared payouts yet.
           </div>
         ) : (
-          <div className="divide-y divide-[var(--t-divider)]">
-            {paid.slice(0, 15).map((e) => {
-              const p = platformMap.get(e.platformId);
+          <>
+            <div className="divide-y divide-[var(--t-divider)]">
+              {pagedPaid.items.map((e) => {
+              const p = projectMap.get(e.projectId);
               return (
                 <div key={e.id} className="flex items-center justify-between gap-3 py-3">
                   <div className="min-w-0">
@@ -174,7 +192,8 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
                       {e.title}
                     </div>
                     <div className="text-[11px] text-[var(--t-muted)]">
-                      {p?.name ?? "Unknown"} · Paid {e.paidAt ?? e.date}
+                      {p?.name ?? "Unknown"}
+                      {p?.platform && p.platform !== p.name ? ` (${p.platform})` : ""} · Paid {e.paidAt ?? e.date}
                     </div>
                   </div>
                   <span className="text-sm font-bold text-[var(--t-ink)] tabular-nums shrink-0">
@@ -183,7 +202,15 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
                 </div>
               );
             })}
-          </div>
+            </div>
+            <Pagination
+              page={pagedPaid.safePage}
+              totalItems={paid.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPaidPage}
+              className="mt-2 pt-3.5"
+            />
+          </>
         )}
       </div>
     </div>

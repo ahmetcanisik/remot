@@ -113,7 +113,7 @@ export function LegalPage({ doc, onBack, onSwitchDoc }: LegalPageProps) {
                     address, selected avatar color, and optional Google profile picture URL.
                   </li>
                   <li>
-                    <strong className="text-[var(--t-ink)]">Workspace data:</strong> Platforms,
+                    <strong className="text-[var(--t-ink)]">Workspace data:</strong> Projects,
                     work entries, rates, fees, payout statuses, live timer state, theme, currency,
                     and goals that you choose to track and sync.
                   </li>
@@ -170,7 +170,7 @@ export function LegalPage({ doc, onBack, onSwitchDoc }: LegalPageProps) {
                   apps never connect directly to the database. We do not sell or rent your data.
                   You can export your workspace anytime (<span className="tabular-nums">JSON, CSV, XML, XLSX, PDF</span>)
                   or permanently delete your account and all synced records in{" "}
-                  <strong className="text-[var(--t-ink)]">Settings → Security → Delete Account</strong>.
+                  <strong className="text-[var(--t-ink)]">Settings → Delete Account</strong>.
                 </p>
               </section>
 
@@ -212,7 +212,7 @@ export function LegalPage({ doc, onBack, onSwitchDoc }: LegalPageProps) {
               <section className="flex flex-col gap-1.5">
                 <h2 className="text-[15px] font-bold">3. Your Data & Optional AI Features</h2>
                 <p className="text-[var(--t-muted)]">
-                  You retain full ownership of all platforms, work logs, and financial records you
+                  You retain full ownership of all projects, work logs, and financial records you
                   enter into remot. When you opt to connect your own AI provider API key, requests
                   are sent directly from your device to that provider and are governed by their
                   respective terms and privacy policies.

@@ -1,54 +1,68 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import {
-  PLATFORM_COLORS,
+  PLATFORMS,
+  PROJECT_COLORS,
   SECTORS,
   type BillingType,
   type PayoutCycle,
-  type Platform,
-  type PlatformColor,
-  type PlatformStatus,
+  type Project,
+  type ProjectColor,
+  type ProjectStatus,
   type Sector,
 } from "../../types";
 import { useApp } from "../../store/AppContext";
 import { CURRENCY_SYMBOLS } from "../../lib/analytics";
 
-interface PlatformModalProps {
+interface ProjectModalProps {
   open: boolean;
   onClose: () => void;
-  editingPlatform?: Platform | null;
+  editingProject?: Project | null;
 }
 
-const COLOR_OPTIONS: PlatformColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
+const OTHER_PLATFORM = "__other__";
+const COLOR_OPTIONS: ProjectColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
 
-export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalProps) {
-  const { state, addPlatform, updatePlatform } = useApp();
+export function ProjectModal({ open, onClose, editingProject }: ProjectModalProps) {
+  const { state, addProject, updateProject } = useApp();
   const sym = CURRENCY_SYMBOLS[state.settings.currency];
 
   const [name, setName] = useState("");
+  const [platformSelect, setPlatformSelect] = useState<string>(PLATFORMS[0]);
+  const [customPlatform, setCustomPlatform] = useState("");
   const [sector, setSector] = useState<Sector>("AI Training");
   const [billingType, setBillingType] = useState<BillingType>("hourly");
   const [defaultRate, setDefaultRate] = useState("25");
   const [feePercent, setFeePercent] = useState("0");
   const [payoutCycle, setPayoutCycle] = useState<PayoutCycle>("weekly");
-  const [color, setColor] = useState<PlatformColor>("lavender");
+  const [color, setColor] = useState<ProjectColor>("lavender");
   const [portalUrl, setPortalUrl] = useState("");
-  const [status, setStatus] = useState<PlatformStatus>("active");
+  const [status, setStatus] = useState<ProjectStatus>("active");
 
   useEffect(() => {
     if (!open) return;
-    if (editingPlatform) {
-      setName(editingPlatform.name);
-      setSector(editingPlatform.sector);
-      setBillingType(editingPlatform.billingType);
-      setDefaultRate(String(editingPlatform.defaultRate));
-      setFeePercent(String(editingPlatform.feePercent));
-      setPayoutCycle(editingPlatform.payoutCycle);
-      setColor(editingPlatform.color);
-      setPortalUrl(editingPlatform.portalUrl ?? "");
-      setStatus(editingPlatform.status);
+    if (editingProject) {
+      setName(editingProject.name);
+      const plat = editingProject.platform || editingProject.name;
+      if (PLATFORMS.includes(plat)) {
+        setPlatformSelect(plat);
+        setCustomPlatform("");
+      } else {
+        setPlatformSelect(OTHER_PLATFORM);
+        setCustomPlatform(plat);
+      }
+      setSector(editingProject.sector);
+      setBillingType(editingProject.billingType);
+      setDefaultRate(String(editingProject.defaultRate));
+      setFeePercent(String(editingProject.feePercent));
+      setPayoutCycle(editingProject.payoutCycle);
+      setColor(editingProject.color);
+      setPortalUrl(editingProject.portalUrl ?? "");
+      setStatus(editingProject.status);
     } else {
       setName("");
+      setPlatformSelect(PLATFORMS[0]);
+      setCustomPlatform("");
       setSector("AI Training");
       setBillingType("hourly");
       setDefaultRate("25");
@@ -58,14 +72,18 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
       setPortalUrl("");
       setStatus("active");
     }
-  }, [open, editingPlatform]);
+  }, [open, editingProject]);
 
   if (!open) return null;
 
+  const isCustomPlatform = platformSelect === OTHER_PLATFORM;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const resolvedPlatform = isCustomPlatform ? customPlatform.trim() : platformSelect;
     const payload = {
       name: name.trim(),
+      platform: resolvedPlatform,
       sector,
       billingType,
       defaultRate: Math.max(0, Number(defaultRate) || 0),
@@ -75,11 +93,11 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
       portalUrl: portalUrl.trim() || undefined,
       status,
     };
-    if (!payload.name) return;
-    if (editingPlatform) {
-      updatePlatform({ ...editingPlatform, ...payload });
+    if (!payload.name || !payload.platform) return;
+    if (editingProject) {
+      updateProject({ ...editingProject, ...payload });
     } else {
-      addPlatform(payload);
+      addProject(payload);
     }
     onClose();
   };
@@ -89,7 +107,7 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
       <div className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-[var(--t-ink)]">
-            {editingPlatform ? "Edit Platform" : "Add Platform"}
+            {editingProject ? "Edit Project" : "Add Project"}
           </h2>
           <button
             onClick={onClose}
@@ -100,17 +118,33 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. RLHF Math"
+              className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+              required
+            />
+          </label>
+
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Outlier"
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Platform</span>
+              <select
+                value={platformSelect}
+                onChange={(e) => setPlatformSelect(e.target.value)}
                 className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-                required
-              />
+              >
+                {PLATFORMS.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+                <option value={OTHER_PLATFORM}>Other</option>
+              </select>
             </label>
 
             <label className="flex flex-col gap-1.5">
@@ -128,6 +162,20 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
               </select>
             </label>
           </div>
+
+          {isCustomPlatform && (
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Custom Platform</span>
+              <input
+                type="text"
+                value={customPlatform}
+                onChange={(e) => setCustomPlatform(e.target.value)}
+                placeholder="e.g. Toloka"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                required
+              />
+            </label>
+          )}
 
           <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
@@ -189,7 +237,7 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
               <span className="text-xs font-semibold text-[var(--t-muted)]">Status</span>
               <select
                 value={status}
-                onChange={(e) => setStatus(e.target.value as PlatformStatus)}
+                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
                 className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 <option value="active">Active</option>
@@ -220,7 +268,7 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
                   className={`h-7 w-7 rounded-full transition-transform cursor-pointer ${
                     color === c ? "ring-2 ring-offset-2 ring-[var(--t-primary)] scale-105" : ""
                   }`}
-                  style={{ backgroundColor: PLATFORM_COLORS[c].hex }}
+                  style={{ backgroundColor: PROJECT_COLORS[c].hex }}
                   aria-label={c}
                 />
               ))}
@@ -239,7 +287,7 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
               type="submit"
               className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
             >
-              {editingPlatform ? "Save" : "Add"}
+              {editingProject ? "Save" : "Add"}
             </button>
           </div>
         </form>

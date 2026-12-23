@@ -7,7 +7,7 @@ import type {
   Sector,
   WorkStatus,
 } from "../types";
-import { SECTORS } from "../types";
+import { PLATFORMS, SECTORS } from "../types";
 import { computeOverviewMetrics } from "./analytics";
 import type { ParsedImportFile } from "./fileParser";
 
@@ -21,6 +21,14 @@ export interface AiProviderMeta {
 }
 
 export const AI_PROVIDERS: AiProviderMeta[] = [
+  {
+    id: "gemini",
+    label: "Google Gemini",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    requiresApiKey: true,
+    needsBaseUrl: false,
+    models: ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro"],
+  },
   {
     id: "openai",
     label: "OpenAI",
@@ -36,14 +44,6 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     requiresApiKey: true,
     needsBaseUrl: false,
     models: ["claude-sonnet-4-20250514", "claude-3-5-sonnet-20241022", "claude-3-5-haiku-20241022"],
-  },
-  {
-    id: "gemini",
-    label: "Google Gemini",
-    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    requiresApiKey: true,
-    needsBaseUrl: false,
-    models: ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro"],
   },
   {
     id: "openrouter",
@@ -400,10 +400,10 @@ async function runAiRequest(ai: AiSettings, opts: RequestOptions): Promise<strin
 }
 
 function buildWorkspaceSummary(state: AppState): string {
-  const month = computeOverviewMetrics(state.entries, state.platforms, "month", state.settings.monthlyGoal);
-  const week = computeOverviewMetrics(state.entries, state.platforms, "week", state.settings.monthlyGoal);
-  const all = computeOverviewMetrics(state.entries, state.platforms, "all", state.settings.monthlyGoal);
-  const platformMap = new Map(state.platforms.map((p) => [p.id, p]));
+  const month = computeOverviewMetrics(state.entries, state.projects, "month", state.settings.monthlyGoal);
+  const week = computeOverviewMetrics(state.entries, state.projects, "week", state.settings.monthlyGoal);
+  const all = computeOverviewMetrics(state.entries, state.projects, "all", state.settings.monthlyGoal);
+  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
 
   const pendingTotal = state.entries
     .filter((e) => e.status === "pending_payout" || e.status === "review")
@@ -416,15 +416,19 @@ function buildWorkspaceSummary(state: AppState): string {
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 60)
-    .map((e) => ({
-      date: e.date,
-      platform: platformMap.get(e.platformId)?.name ?? "Unknown",
-      title: e.title,
-      hours: e.hours,
-      rate: e.rate,
-      net: e.netAmount,
-      status: e.status,
-    }));
+    .map((e) => {
+      const prj = projectMap.get(e.projectId);
+      return {
+        date: e.date,
+        project: prj?.name ?? "Unknown",
+        platform: prj?.platform ?? prj?.name ?? "Other",
+        title: e.title,
+        hours: e.hours,
+        rate: e.rate,
+        net: e.netAmount,
+        status: e.status,
+      };
+    });
 
   const summary = {
     today: new Date().toISOString().slice(0, 10),
@@ -453,8 +457,9 @@ function buildWorkspaceSummary(state: AppState): string {
         pendingTotal: Number(pendingTotal.toFixed(2)),
       },
     },
-    platforms: state.platforms.map((p) => ({
+    projects: state.projects.map((p) => ({
       name: p.name,
+      platform: p.platform,
       sector: p.sector,
       billingType: p.billingType,
       defaultRate: p.defaultRate,
@@ -473,7 +478,7 @@ export function buildChatSystemPrompt(workspaceJson: string): string {
   return [
     "You are the embedded financial analytics assistant inside remot, a local-first remote-work earnings tracker.",
     "STRICT GROUNDING RULES:",
-    "1. Use ONLY the numbers, platforms, and entries present in WORKSPACE_JSON. Never fabricate, assume, or estimate missing data.",
+    "1. Use ONLY the numbers, projects, platforms, and entries present in WORKSPACE_JSON. Never fabricate, assume, or estimate missing data.",
     "2. Double-check every arithmetic operation step by step (sums, differences, remaining goal = monthlyGoal - thisMonth.earnings, required hours = remaining / hourlyRate).",
     "3. Always include the currency code or symbol with monetary figures and preserve exact decimals when non-zero (e.g., 43.20, 42.5).",
     "4. Reply in the exact same language as the user's message.",
@@ -487,10 +492,11 @@ export function buildExtractionSystemPrompt(existingNames: string[], todayIso: s
     "You are a zero-error financial statement parser for remot, a remote-work earnings tracker.",
     "Your ONLY job is to extract valid billable work/earnings line items from uploaded CSV, XLSX, XML, JSON, or PDF statements.",
     "OUTPUT FORMAT: Return ONLY a raw JSON object with NO markdown fences, NO commentary, and NO extra keys:",
-    '{"entries":[{"platformName":"string","title":"string","date":"YYYY-MM-DD","hours":0,"quantity":1,"rate":0,"amount":0,"status":"paid|pending_payout|review|active","sector":"AI Training|Data Annotation|Freelance|Development|Consulting|Testing|Design|Content|Other"}]}',
+    '{"entries":[{"projectName":"string","platform":"string","title":"string","date":"YYYY-MM-DD","hours":0,"quantity":1,"rate":0,"amount":0,"status":"paid|pending_payout|review|active","sector":"AI Training|Data Annotation|Freelance|Development|Consulting|Testing|Design|Content|Other"}]}',
     "",
     "FIELD RULES:",
-    `- platformName: Match existing user platforms case-insensitively and normalize suffixes/legal names (e.g. "Outlier.ai" -> "Outlier", "Upwork Inc." -> "Upwork", "DataAnnotation.tech" -> "DataAnnotation"). Existing platforms: ${JSON.stringify(existingNames)}.`,
+    `- projectName: Match existing user projects case-insensitively and normalize suffixes/legal names (e.g. "Outlier.ai" -> "Outlier", "Upwork Inc." -> "Upwork", "DataAnnotation.tech" -> "DataAnnotation"). Existing projects: ${JSON.stringify(existingNames)}.`,
+    `- platform: Normalized remote-work platform name (prefer one of: ${JSON.stringify(PLATFORMS)}, or the source platform name if custom).`,
     "- title: Concise, non-empty task/project/invoice line description.",
     `- date: Strict ISO YYYY-MM-DD. Accurately convert MM/DD/YYYY, DD.MM.YYYY, "Dec 18, 2026", and ISO timestamps. Use ${todayIso} ONLY if completely absent.`,
     '- hours: Decimal number >= 0 (e.g. "2h 30m" -> 2.5, "1:45" -> 1.75). Use 0 if task-based/flat-fee with no hours listed.',
@@ -564,7 +570,9 @@ function normalizeSector(value: unknown): Sector {
 }
 
 interface RawExtractedEntry {
+  projectName?: unknown;
   platformName?: unknown;
+  platform?: unknown;
   title?: unknown;
   date?: unknown;
   hours?: unknown;
@@ -580,7 +588,7 @@ export async function extractEarningsWithAi(
   file: ParsedImportFile,
   state: AppState
 ): Promise<ExtractedImportItem[]> {
-  const existingNames = state.platforms.map((p) => p.name);
+  const existingNames = state.projects.map((p) => p.name);
   const todayIso = new Date().toISOString().slice(0, 10);
   const system = buildExtractionSystemPrompt(existingNames, todayIso);
 
@@ -613,11 +621,23 @@ export async function extractEarningsWithAi(
     throw new Error("No earnings entries found in this file.");
   }
 
-  const byLowerName = new Map(state.platforms.map((p) => [p.name.trim().toLowerCase(), p]));
+  const byLowerName = new Map(state.projects.map((p) => [p.name.trim().toLowerCase(), p]));
+  const byLowerPlatform = new Map<string, typeof state.projects>();
+  for (const p of state.projects) {
+    const key = p.platform.trim().toLowerCase();
+    const list = byLowerPlatform.get(key) ?? [];
+    list.push(p);
+    byLowerPlatform.set(key, list);
+  }
 
   return rawEntries.map((row, idx) => {
-    const platformName = String(row.platformName ?? "").trim() || "Imported";
-    const matched = byLowerName.get(platformName.toLowerCase());
+    const projectName =
+      String(row.projectName ?? row.platformName ?? "").trim() || "Imported";
+    const rawPlatform = String(row.platform ?? row.platformName ?? projectName).trim() || projectName;
+    const platformMatches = byLowerPlatform.get(rawPlatform.toLowerCase());
+    const matched =
+      byLowerName.get(projectName.toLowerCase()) ??
+      (platformMatches && platformMatches.length === 1 ? platformMatches[0] : undefined);
     const billingType = matched?.billingType ?? "hourly";
 
     let hours = Math.max(0, Number(row.hours) || 0);
@@ -645,10 +665,11 @@ export async function extractEarningsWithAi(
     return {
       id: `imp-${Date.now().toString(36)}-${idx}`,
       selected: true,
-      platformName: matched?.name ?? platformName,
-      platformId: matched?.id ?? "",
+      projectName: matched?.name ?? projectName,
+      projectId: matched?.id ?? "",
+      platform: matched?.platform ?? rawPlatform,
       sector: matched?.sector ?? normalizeSector(row.sector),
-      title: String(row.title ?? "").trim() || `${platformName} Earnings`,
+      title: String(row.title ?? "").trim() || `${projectName} Earnings`,
       date: normalizeDate(row.date),
       hours: Number(hours.toFixed(2)),
       quantity,

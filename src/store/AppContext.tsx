@@ -3,14 +3,14 @@ import type {
   ActiveTimer,
   AppState,
   ExtractedImportItem,
-  Platform,
-  PlatformColor,
+  Project,
+  ProjectColor,
   SyncStatus,
   UserSettings,
   WorkEntry,
   WorkStatus,
 } from "../types";
-import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PLATFORM_PRESETS } from "../data/seed";
+import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
 import { api } from "../lib/api";
 import {
   LEGACY_STATE_KEY,
@@ -19,25 +19,25 @@ import {
   saveLocalAiKey,
 } from "../lib/auth";
 
-const COLOR_CYCLE: PlatformColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
+const COLOR_CYCLE: ProjectColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
 
 type Action =
-  | { type: "ADD_PLATFORM"; payload: Omit<Platform, "id" | "createdAt"> }
-  | { type: "UPDATE_PLATFORM"; payload: Platform }
-  | { type: "DELETE_PLATFORM"; payload: string }
+  | { type: "ADD_PROJECT"; payload: Omit<Project, "id" | "createdAt"> }
+  | { type: "UPDATE_PROJECT"; payload: Project }
+  | { type: "DELETE_PROJECT"; payload: string }
   | { type: "ADD_ENTRY"; payload: Omit<WorkEntry, "id" | "createdAt" | "grossAmount" | "feeAmount" | "netAmount"> }
   | { type: "UPDATE_ENTRY"; payload: WorkEntry }
   | { type: "DELETE_ENTRY"; payload: string }
   | { type: "SET_ENTRY_STATUS"; payload: { id: string; status: WorkStatus } }
-  | { type: "START_TIMER"; payload: { platformId: string; title: string; rate: number } }
+  | { type: "START_TIMER"; payload: { projectId: string; title: string; rate: number } }
   | { type: "PAUSE_TIMER" }
   | { type: "RESUME_TIMER" }
-  | { type: "UPDATE_TIMER_META"; payload: { platformId?: string; title?: string; rate?: number } }
+  | { type: "UPDATE_TIMER_META"; payload: { projectId?: string; title?: string; rate?: number } }
   | { type: "DISCARD_TIMER" }
   | { type: "UPDATE_SETTINGS"; payload: Partial<UserSettings> }
   | { type: "COMPLETE_SETUP" }
   | { type: "RESET_SETUP" }
-  | { type: "IMPORT_EXTRACTED_DATA"; payload: { platformsToAdd: Platform[]; entriesToAdd: WorkEntry[] } }
+  | { type: "IMPORT_EXTRACTED_DATA"; payload: { projectsToAdd: Project[]; entriesToAdd: WorkEntry[] } }
   | { type: "REPLACE_STATE"; payload: AppState };
 
 function uid(prefix: string): string {
@@ -45,16 +45,16 @@ function uid(prefix: string): string {
 }
 
 function calcAmounts(
-  entry: { platformId: string; hours: number; quantity: number; rate: number },
-  platforms: Platform[]
+  entry: { projectId: string; hours: number; quantity: number; rate: number },
+  projects: Project[]
 ) {
-  const platform = platforms.find((p) => p.id === entry.platformId);
-  const billing = platform?.billingType ?? "hourly";
+  const project = projects.find((p) => p.id === entry.projectId);
+  const billing = project?.billingType ?? "hourly";
   const gross =
     billing === "hourly"
       ? Number((entry.hours * entry.rate).toFixed(2))
       : Number((entry.quantity * entry.rate).toFixed(2));
-  const feePct = platform?.feePercent ?? 0;
+  const feePct = project?.feePercent ?? 0;
   const fee = Number(((gross * feePct) / 100).toFixed(2));
   const net = Number((gross - fee).toFixed(2));
   return { grossAmount: gross, feeAmount: fee, netAmount: net };
@@ -62,28 +62,28 @@ function calcAmounts(
 
 function reducer(state: AppState, action: Action): AppState {
   switch (action.type) {
-    case "ADD_PLATFORM": {
-      const next: Platform = {
+    case "ADD_PROJECT": {
+      const next: Project = {
         ...action.payload,
-        id: uid("plt"),
+        id: uid("prj"),
         createdAt: new Date().toISOString(),
       };
-      return { ...state, platforms: [...state.platforms, next] };
+      return { ...state, projects: [...state.projects, next] };
     }
-    case "UPDATE_PLATFORM": {
-      const platforms = state.platforms.map((p) => (p.id === action.payload.id ? action.payload : p));
-      return { ...state, platforms };
+    case "UPDATE_PROJECT": {
+      const projects = state.projects.map((p) => (p.id === action.payload.id ? action.payload : p));
+      return { ...state, projects };
     }
-    case "DELETE_PLATFORM": {
+    case "DELETE_PROJECT": {
       return {
         ...state,
-        platforms: state.platforms.filter((p) => p.id !== action.payload),
-        entries: state.entries.filter((e) => e.platformId !== action.payload),
-        timer: state.timer?.platformId === action.payload ? null : state.timer,
+        projects: state.projects.filter((p) => p.id !== action.payload),
+        entries: state.entries.filter((e) => e.projectId !== action.payload),
+        timer: state.timer?.projectId === action.payload ? null : state.timer,
       };
     }
     case "ADD_ENTRY": {
-      const amounts = calcAmounts(action.payload, state.platforms);
+      const amounts = calcAmounts(action.payload, state.projects);
       const next: WorkEntry = {
         ...action.payload,
         ...amounts,
@@ -94,7 +94,7 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, entries: [next, ...state.entries] };
     }
     case "UPDATE_ENTRY": {
-      const amounts = calcAmounts(action.payload, state.platforms);
+      const amounts = calcAmounts(action.payload, state.projects);
       const updated: WorkEntry = {
         ...action.payload,
         ...amounts,
@@ -128,7 +128,7 @@ function reducer(state: AppState, action: Action): AppState {
       };
     case "START_TIMER": {
       const timer: ActiveTimer = {
-        platformId: action.payload.platformId,
+        projectId: action.payload.projectId,
         title: action.payload.title || "Focused Session",
         rate: action.payload.rate,
         startedAt: Date.now(),
@@ -171,7 +171,7 @@ function reducer(state: AppState, action: Action): AppState {
     case "IMPORT_EXTRACTED_DATA":
       return {
         ...state,
-        platforms: [...state.platforms, ...action.payload.platformsToAdd],
+        projects: [...state.projects, ...action.payload.projectsToAdd],
         entries: [...action.payload.entriesToAdd, ...state.entries],
       };
     case "REPLACE_STATE":
@@ -181,17 +181,73 @@ function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-function normalizeState(raw: Partial<AppState>, fallbackSetupCompleted: boolean): AppState {
+type LegacyRawState = Partial<AppState> & {
+  platforms?: Array<Partial<Project> & { id: string; name: string }>;
+  entries?: Array<Partial<WorkEntry> & { platformId?: string }>;
+  timer?: (Partial<ActiveTimer> & { platformId?: string }) | null;
+};
+
+function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): AppState {
   const base = createEmptyState();
   const rawSettings = (raw.settings ?? {}) as Partial<UserSettings>;
+  const rawProjects = Array.isArray(raw.projects)
+    ? raw.projects
+    : Array.isArray(raw.platforms)
+    ? raw.platforms
+    : [];
+  const projects: Project[] = rawProjects.map((p) => ({
+    id: p.id,
+    name: p.name,
+    platform: typeof p.platform === "string" && p.platform.trim() ? p.platform.trim() : p.name,
+    sector: p.sector ?? "Other",
+    billingType: p.billingType ?? "hourly",
+    defaultRate: p.defaultRate ?? 0,
+    feePercent: p.feePercent ?? 0,
+    payoutCycle: p.payoutCycle ?? "manual",
+    color: p.color ?? "lavender",
+    portalUrl: p.portalUrl,
+    status: p.status ?? "active",
+    createdAt: p.createdAt ?? new Date().toISOString(),
+  }));
+
+  const rawEntries = Array.isArray(raw.entries) ? raw.entries : [];
+  const entries: WorkEntry[] = rawEntries.map((e) => {
+    const { platformId: legacyPlatformId, ...rest } = e as WorkEntry & { platformId?: string };
+    return {
+      ...rest,
+      projectId: rest.projectId ?? legacyPlatformId ?? "",
+    };
+  });
+
+  let timer: ActiveTimer | null = null;
+  if (raw.timer && typeof raw.timer === "object") {
+    const { platformId: legacyTimerPlatformId, ...restTimer } = raw.timer as ActiveTimer & {
+      platformId?: string;
+    };
+    const resolvedProjectId = restTimer.projectId ?? legacyTimerPlatformId ?? "";
+    if (resolvedProjectId) {
+      timer = {
+        projectId: resolvedProjectId,
+        title: restTimer.title ?? "Focused Session",
+        rate: restTimer.rate ?? 0,
+        startedAt: restTimer.startedAt ?? null,
+        accumulatedMs: restTimer.accumulatedMs ?? 0,
+        running: Boolean(restTimer.running),
+      };
+    }
+  }
+
   return {
-    platforms: Array.isArray(raw.platforms) ? raw.platforms : [],
-    entries: Array.isArray(raw.entries) ? raw.entries : [],
-    timer: raw.timer ?? null,
+    projects,
+    entries,
+    timer,
     settings: {
       ...base.settings,
       ...rawSettings,
-      theme: rawSettings.theme === "nordic" ? "nordic" : "obsidian",
+      theme:
+        rawSettings.theme === "nordic" || rawSettings.theme === "dark"
+          ? rawSettings.theme
+          : "obsidian",
       ai: {
         ...DEFAULT_AI_SETTINGS,
         ...(rawSettings.ai ?? {}),
@@ -209,8 +265,13 @@ function loadInitialState(
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AppState>;
-      if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
+      const parsed = JSON.parse(raw) as LegacyRawState;
+      if (
+        parsed &&
+        (Array.isArray(parsed.projects) || Array.isArray(parsed.platforms)) &&
+        Array.isArray(parsed.entries) &&
+        parsed.settings
+      ) {
         const normalized = normalizeState(parsed, false);
         if (accountProfile) {
           normalized.settings.name = accountProfile.name;
@@ -238,23 +299,23 @@ export function getTimerElapsedMs(timer: ActiveTimer | null): number {
 interface AppContextValue {
   state: AppState;
   syncStatus: SyncStatus;
-  addPlatform: (p: Omit<Platform, "id" | "createdAt">) => void;
-  updatePlatform: (p: Platform) => void;
-  deletePlatform: (id: string) => void;
+  addProject: (p: Omit<Project, "id" | "createdAt">) => void;
+  updateProject: (p: Project) => void;
+  deleteProject: (id: string) => void;
   addEntry: (e: Omit<WorkEntry, "id" | "createdAt" | "grossAmount" | "feeAmount" | "netAmount">) => void;
   updateEntry: (e: WorkEntry) => void;
   deleteEntry: (id: string) => void;
   setEntryStatus: (id: string, status: WorkStatus) => void;
-  startTimer: (platformId: string, title: string, rate: number) => void;
+  startTimer: (projectId: string, title: string, rate: number) => void;
   pauseTimer: () => void;
   resumeTimer: () => void;
-  updateTimerMeta: (meta: { platformId?: string; title?: string; rate?: number }) => void;
+  updateTimerMeta: (meta: { projectId?: string; title?: string; rate?: number }) => void;
   stopAndSaveTimer: () => void;
   discardTimer: () => void;
   updateSettings: (partial: Partial<UserSettings>) => void;
   completeSetup: () => void;
   resetSetup: () => void;
-  importExtractedData: (items: ExtractedImportItem[]) => { addedEntries: number; addedPlatforms: number };
+  importExtractedData: (items: ExtractedImportItem[]) => { addedEntries: number; addedProjects: number };
   importJson: (jsonText: string) => boolean;
   loadSampleData: () => void;
   clearAllData: () => void;
@@ -330,7 +391,7 @@ export function AppProvider({
         const localKey = accountId ? loadLocalAiKey(accountId) : "";
         const merged = normalizeState(
           {
-            platforms: remote.platforms,
+            projects: remote.projects ?? remote.platforms,
             entries: remote.entries,
             timer: remote.timer,
             settings: {
@@ -382,7 +443,7 @@ export function AppProvider({
       const { apiKey: _ignoredKey, ...safeAi } = state.settings.ai;
       void api
         .saveWorkspace({
-          platforms: state.platforms,
+          projects: state.projects,
           entries: state.entries,
           timer: state.timer,
           settings: {
@@ -406,12 +467,18 @@ export function AppProvider({
   }, [state, cloudSyncEnabled]);
 
   useEffect(() => {
-    const theme = state.settings.theme === "nordic" ? "nordic" : "obsidian";
+    const theme =
+      state.settings.theme === "nordic" || state.settings.theme === "dark"
+        ? state.settings.theme
+        : "obsidian";
     document.documentElement.dataset.theme = theme;
     saveLastTheme(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute("content", theme === "nordic" ? "#F6F8FA" : "#18181B");
+      meta.setAttribute(
+        "content",
+        theme === "nordic" ? "#F6F8FA" : theme === "dark" ? "#0E0E11" : "#18181B"
+      );
     }
   }, [state.settings.theme]);
 
@@ -436,7 +503,7 @@ export function AppProvider({
     dispatch({
       type: "ADD_ENTRY",
       payload: {
-        platformId: state.timer.platformId,
+        projectId: state.timer.projectId,
         title: state.timer.title || "Timed Session",
         date: today,
         hours,
@@ -451,29 +518,30 @@ export function AppProvider({
   const importExtractedData = (items: ExtractedImportItem[]) => {
     const selected = items.filter((item) => item.selected);
     if (selected.length === 0) {
-      return { addedEntries: 0, addedPlatforms: 0 };
+      return { addedEntries: 0, addedProjects: 0 };
     }
 
     const existingByName = new Map(
-      state.platforms.map((p) => [p.name.trim().toLowerCase(), p])
+      state.projects.map((p) => [p.name.trim().toLowerCase(), p])
     );
-    const platformsToAdd: Platform[] = [];
+    const projectsToAdd: Project[] = [];
     const now = new Date().toISOString();
 
     for (const item of selected) {
-      if (item.platformId && state.platforms.some((p) => p.id === item.platformId)) {
+      if (item.projectId && state.projects.some((p) => p.id === item.projectId)) {
         continue;
       }
-      const cleanName = item.platformName.trim() || "Other";
+      const cleanName = item.projectName.trim() || "Other";
       const key = cleanName.toLowerCase();
       if (existingByName.has(key)) continue;
 
-      const preset = PLATFORM_PRESETS.find((p) => p.name.toLowerCase() === key);
+      const preset = PROJECT_PRESETS.find((p) => p.name.toLowerCase() === key);
       const color =
-        preset?.color ?? COLOR_CYCLE[(state.platforms.length + platformsToAdd.length) % COLOR_CYCLE.length];
-      const nextPlatform: Platform = {
-        id: uid("plt"),
+        preset?.color ?? COLOR_CYCLE[(state.projects.length + projectsToAdd.length) % COLOR_CYCLE.length];
+      const nextProject: Project = {
+        id: uid("prj"),
         name: preset?.name ?? cleanName,
+        platform: item.platform.trim() || preset?.platform || cleanName,
         sector: preset?.sector ?? item.sector ?? "Other",
         billingType: preset?.billingType ?? "hourly",
         defaultRate: preset?.defaultRate ?? (item.rate > 0 ? item.rate : 0),
@@ -484,19 +552,19 @@ export function AppProvider({
         status: "active",
         createdAt: now,
       };
-      existingByName.set(key, nextPlatform);
-      platformsToAdd.push(nextPlatform);
+      existingByName.set(key, nextProject);
+      projectsToAdd.push(nextProject);
     }
 
-    const allPlatforms = [...state.platforms, ...platformsToAdd];
+    const allProjects = [...state.projects, ...projectsToAdd];
     const entriesToAdd: WorkEntry[] = selected.map((item) => {
-      let resolvedId = item.platformId;
-      if (!resolvedId || !allPlatforms.some((p) => p.id === resolvedId)) {
-        const key = (item.platformName.trim() || "Other").toLowerCase();
-        resolvedId = existingByName.get(key)?.id ?? allPlatforms[0]?.id ?? "";
+      let resolvedId = item.projectId;
+      if (!resolvedId || !allProjects.some((p) => p.id === resolvedId)) {
+        const key = (item.projectName.trim() || "Other").toLowerCase();
+        resolvedId = existingByName.get(key)?.id ?? allProjects[0]?.id ?? "";
       }
       const entryInput = {
-        platformId: resolvedId,
+        projectId: resolvedId,
         title: item.title.trim() || "Imported Earnings",
         date: item.date || now.slice(0, 10),
         hours: Math.max(0, Number(item.hours) || 0),
@@ -504,7 +572,7 @@ export function AppProvider({
         rate: Math.max(0, Number(item.rate) || 0),
         status: item.status,
       };
-      const amounts = calcAmounts(entryInput, allPlatforms);
+      const amounts = calcAmounts(entryInput, allProjects);
       return {
         ...entryInput,
         ...amounts,
@@ -516,16 +584,21 @@ export function AppProvider({
 
     dispatch({
       type: "IMPORT_EXTRACTED_DATA",
-      payload: { platformsToAdd, entriesToAdd },
+      payload: { projectsToAdd, entriesToAdd },
     });
 
-    return { addedEntries: entriesToAdd.length, addedPlatforms: platformsToAdd.length };
+    return { addedEntries: entriesToAdd.length, addedProjects: projectsToAdd.length };
   };
 
   const importJson = (jsonText: string): boolean => {
     try {
-      const parsed = JSON.parse(jsonText) as Partial<AppState>;
-      if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
+      const parsed = JSON.parse(jsonText) as LegacyRawState;
+      if (
+        parsed &&
+        (Array.isArray(parsed.projects) || Array.isArray(parsed.platforms)) &&
+        Array.isArray(parsed.entries) &&
+        parsed.settings
+      ) {
         const next = normalizeState({ ...parsed, timer: null }, true);
         if (accountProfile) {
           next.settings.name = accountProfile.name;
@@ -552,14 +625,14 @@ export function AppProvider({
   const value: AppContextValue = {
     state,
     syncStatus,
-    addPlatform: (p) => dispatch({ type: "ADD_PLATFORM", payload: p }),
-    updatePlatform: (p) => dispatch({ type: "UPDATE_PLATFORM", payload: p }),
-    deletePlatform: (id) => dispatch({ type: "DELETE_PLATFORM", payload: id }),
+    addProject: (p) => dispatch({ type: "ADD_PROJECT", payload: p }),
+    updateProject: (p) => dispatch({ type: "UPDATE_PROJECT", payload: p }),
+    deleteProject: (id) => dispatch({ type: "DELETE_PROJECT", payload: id }),
     addEntry: (e) => dispatch({ type: "ADD_ENTRY", payload: e }),
     updateEntry: (e) => dispatch({ type: "UPDATE_ENTRY", payload: e }),
     deleteEntry: (id) => dispatch({ type: "DELETE_ENTRY", payload: id }),
     setEntryStatus: (id, status) => dispatch({ type: "SET_ENTRY_STATUS", payload: { id, status } }),
-    startTimer: (platformId, title, rate) => dispatch({ type: "START_TIMER", payload: { platformId, title, rate } }),
+    startTimer: (projectId, title, rate) => dispatch({ type: "START_TIMER", payload: { projectId, title, rate } }),
     pauseTimer: () => dispatch({ type: "PAUSE_TIMER" }),
     resumeTimer: () => dispatch({ type: "RESUME_TIMER" }),
     updateTimerMeta: (meta) => dispatch({ type: "UPDATE_TIMER_META", payload: meta }),

@@ -34,6 +34,12 @@ Active development branch: `dev` | Production release branch: `main`.
 - Added **Google OAuth 2.0 + OIDC** (`Continue with Google`) supporting Web redirect + Desktop/Android Tauri system-browser polling with PKCE, nonce, and RS256 JWKS verification, plus a **strictly local-dev-only Admin Account** (`admin@remot.local` / `Admin1234!`, 100% tree-shaken from production `dist/` and disabled outside `REMOT_LOCAL_DEV=1` + `localhost`).
 - Upgraded `AuthContext`, `AppContext`, `AuthPage`, `LockScreen`, `AppShell`, and `SettingsPage` with offline-first cloud sync, sync status dot, and **Active Sessions** management (revoke device / sign out others).
 - Consolidated production domain exclusively to `https://remot-app.vercel.app` (removed `reap-chi.vercel.app` from CORS allowlist, docs, and OAuth origin check), hardened OAuth `clientOrigin` against open redirects, and added public `/privacy` and `/terms` pages (`src/pages/LegalPage.tsx`) linked from `AuthPage` and `SettingsPage`.
+- Added **Dark Mode** (`dark`) as a third theme across `src/index.css`, `SettingsPage`, `SetupWizard`, SVG charts, `AppContext`, `Auth`, and API workspace validation.
+- Regenerated all Tauri desktop, iOS, and Android launcher icons from `src-tauri/icons/app-icon.svg` via `npx tauri icon` and removed old icon assets.
+- Added modern animated logo loading screen (`src/components/brand/LoadingScreen.tsx`, `RemotLogo` `animated` mode, and `index.html` cold-start splash).
+- Removed `Lock` and `Sign Out` buttons from Settings Account header (still available in the account menu) and moved `Delete Account` to the bottom of `SettingsPage`; synced `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to Vercel environments.
+- Set default AI provider/model to Google Gemini (`gemini-2.5-flash-lite`), removed the top-right `Import` button from `ChatPage` (composer attachment and drag-and-drop retained), added a grouped model `<select>` dropdown in the Chat header, and added persistent per-account chat history (`New Chat`, select, inline rename, delete) with collapsible desktop sidebar and mobile drawer.
+- Renamed `Platforms` to `Projects` across UI, store, types, seed presets, and API (`ProjectsPage`, `ProjectModal`, `platform` field on `Project` + `ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform` migration), and added reusable `Pagination` (`src/components/ui/Pagination.tsx`) for paginated lists.
 
 ### `v1.0.0` (Docs)
 - Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).

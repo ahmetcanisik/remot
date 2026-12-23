@@ -30,7 +30,8 @@ export interface AuthResponse {
 }
 
 export interface WorkspacePayload {
-  platforms: AppState["platforms"];
+  projects: AppState["projects"];
+  platforms?: AppState["projects"];
   entries: AppState["entries"];
   timer: AppState["timer"];
   settings: {

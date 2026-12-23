@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Pause, Play, Square, Trash2 } from "lucide-react";
 import { getTimerElapsedMs, useApp } from "../store/AppContext";
 import { CURRENCY_SYMBOLS, formatCurrency, formatStopwatch } from "../lib/analytics";
+import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
 export function TimerPage() {
   const {
@@ -15,9 +16,10 @@ export function TimerPage() {
   } = useApp();
 
   const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
-  const [draftPlatformId, setDraftPlatformId] = useState(() => state.platforms[0]?.id ?? "");
+  const [draftProjectId, setDraftProjectId] = useState(() => state.projects[0]?.id ?? "");
   const [draftTitle, setDraftTitle] = useState("");
-  const [draftRate, setDraftRate] = useState(() => String(state.platforms[0]?.defaultRate ?? 30));
+  const [draftRate, setDraftRate] = useState(() => String(state.projects[0]?.defaultRate ?? 30));
+  const [page, setPage] = useState(1);
 
   const isNordic = state.settings.theme === "nordic";
 
@@ -29,23 +31,23 @@ export function TimerPage() {
   }, [state.timer]);
 
   useEffect(() => {
-    if (!draftPlatformId && state.platforms[0]) {
-      setDraftPlatformId(state.platforms[0].id);
-      setDraftRate(String(state.platforms[0].defaultRate));
+    if (!draftProjectId && state.projects[0]) {
+      setDraftProjectId(state.projects[0].id);
+      setDraftRate(String(state.projects[0].defaultRate));
     }
-  }, [state.platforms, draftPlatformId]);
+  }, [state.projects, draftProjectId]);
 
-  const activePlatformId = state.timer?.platformId ?? draftPlatformId;
+  const activeProjectId = state.timer?.projectId ?? draftProjectId;
   const activeTitle = state.timer?.title ?? draftTitle;
   const activeRate = state.timer ? state.timer.rate : Math.max(0, Number(draftRate) || 0);
   const liveEarn = (elapsed / 3_600_000) * activeRate;
   const sym = CURRENCY_SYMBOLS[state.settings.currency];
-  const platformMap = new Map(state.platforms.map((p) => [p.id, p]));
+  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
 
   const handleStart = () => {
-    if (!draftPlatformId) return;
+    if (!draftProjectId) return;
     startTimer(
-      draftPlatformId,
+      draftProjectId,
       draftTitle.trim() || "Focus Session",
       Math.max(0, Number(draftRate) || 0)
     );
@@ -53,8 +55,9 @@ export function TimerPage() {
 
   const recent = state.entries
     .slice()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 8);
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const pagedRecent = paginate(recent, page, PAGE_SIZE);
 
   return (
     <div className="flex flex-col gap-5">
@@ -102,16 +105,16 @@ export function TimerPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <select
-            value={activePlatformId}
+            value={activeProjectId}
             onChange={(e) => {
-              const p = platformMap.get(e.target.value);
+              const p = projectMap.get(e.target.value);
               if (state.timer) {
                 updateTimerMeta({
-                  platformId: e.target.value,
+                  projectId: e.target.value,
                   rate: p ? p.defaultRate : state.timer.rate,
                 });
               } else {
-                setDraftPlatformId(e.target.value);
+                setDraftProjectId(e.target.value);
                 if (p) setDraftRate(String(p.defaultRate));
               }
             }}
@@ -119,9 +122,9 @@ export function TimerPage() {
               isNordic ? "border-[#E4E9EE]" : "border-white/10"
             }`}
           >
-            {state.platforms.map((p) => (
-              <option key={p.id} value={p.id} className="text-[#16161A]">
-                {p.name}
+            {state.projects.map((p) => (
+              <option key={p.id} value={p.id} className="bg-[var(--t-surface)] text-[var(--t-ink)]">
+                {p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name}
               </option>
             ))}
           </select>
@@ -161,7 +164,7 @@ export function TimerPage() {
           {!state.timer ? (
             <button
               onClick={handleStart}
-              disabled={!draftPlatformId}
+              disabled={!draftProjectId}
               className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 disabled:opacity-40 px-7 py-3 text-sm font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
@@ -223,13 +226,22 @@ export function TimerPage() {
             No sessions recorded yet.
           </div>
         ) : (
-          <div className="divide-y divide-[var(--t-divider)]">
-            {recent.map((e) => (
+          <>
+            <div className="divide-y divide-[var(--t-divider)]">
+              {pagedRecent.items.map((e) => (
               <div key={e.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-[var(--t-ink)] truncate">{e.title}</div>
                   <div className="text-[11px] text-[var(--t-muted)]">
-                    {platformMap.get(e.platformId)?.name ?? "Unknown"} · {e.date}
+                    {(() => {
+                      const p = projectMap.get(e.projectId);
+                      return p
+                        ? p.platform && p.platform !== p.name
+                          ? `${p.name} (${p.platform})`
+                          : p.name
+                        : "Unknown";
+                    })()}{" "}
+                    · {e.date}
                   </div>
                 </div>
                 <div className="text-right tabular-nums shrink-0">
@@ -240,7 +252,15 @@ export function TimerPage() {
                 </div>
               </div>
             ))}
-          </div>
+            </div>
+            <Pagination
+              page={pagedRecent.safePage}
+              totalItems={recent.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              className="mt-2 pt-3.5"
+            />
+          </>
         )}
       </div>
     </div>

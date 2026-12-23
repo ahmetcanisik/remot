@@ -75,7 +75,7 @@ export function AiChatBar({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask AI about earnings, hours, or platforms..."
+          placeholder="Ask AI about earnings, hours, or projects..."
           className="flex-1 min-w-0 bg-transparent text-[13px] font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none"
         />
 

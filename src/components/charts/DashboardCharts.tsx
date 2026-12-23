@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import type { CurrencyCode } from "../../types";
-import type { PlatformBreakdown, SeriesPoint } from "../../lib/analytics";
+import type { ProjectBreakdown, SeriesPoint } from "../../lib/analytics";
 import { formatCompactCurrency, formatCurrency, formatHours } from "../../lib/analytics";
 import { useApp } from "../../store/AppContext";
 
@@ -9,11 +9,12 @@ export function BubbleBreakdownChart({
   items,
   currency,
 }: {
-  items: PlatformBreakdown[];
+  items: ProjectBreakdown[];
   currency: CurrencyCode;
 }) {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
+  const isDark = state.settings.theme === "dark";
   const [hovered, setHovered] = useState<string | null>(null);
   const top3 = items.slice(0, 3);
 
@@ -23,14 +24,24 @@ export function BubbleBreakdownChart({
         { cx: 224, cy: 128, r: 58, fill: "#16212C", text: "#FFFFFF" },
         { cx: 156, cy: 194, r: 44, fill: "#2E7D61", text: "#FFFFFF" },
       ]
+    : isDark
+    ? [
+        { cx: 112, cy: 112, r: 72, fill: "#B8B3F7", text: "#141417" },
+        { cx: 224, cy: 128, r: 58, fill: "#32323D", text: "#FFFFFF" },
+        { cx: 156, cy: 194, r: 44, fill: "#D4F35E", text: "#141417" },
+      ]
     : [
         { cx: 112, cy: 112, r: 72, fill: "#B8B3F7", text: "#16161A" },
         { cx: 224, cy: 128, r: 58, fill: "#222226", text: "#FFFFFF" },
         { cx: 156, cy: 194, r: 44, fill: "#D4F35E", text: "#16161A" },
       ];
 
-  const barColors = isNordic ? ["#2F6FED", "#16212C", "#2E7D61"] : ["#B8B3F7", "#222226", "#D4F35E"];
-  const trackColor = isNordic ? "#EEF1F4" : "#EFEFF1";
+  const barColors = isNordic
+    ? ["#2F6FED", "#16212C", "#2E7D61"]
+    : isDark
+    ? ["#B8B3F7", "#71717A", "#D4F35E"]
+    : ["#B8B3F7", "#222226", "#D4F35E"];
+  const trackColor = "var(--t-divider)";
 
   if (top3.length === 0) {
     return (
@@ -51,16 +62,16 @@ export function BubbleBreakdownChart({
             const ratio =
               top3[0].amount > 0 ? Math.max(0.68, Math.sqrt(item.amount / top3[0].amount)) : 1;
             const radius = idx === 0 ? 74 : Math.max(38, Math.round(70 * ratio));
-            const isHovered = hovered === item.platformId;
+            const isHovered = hovered === item.projectId;
             return (
               <g
-                key={item.platformId}
+                key={item.projectId}
                 className="cursor-pointer transition-transform duration-200"
                 style={{
                   transformOrigin: `${slot.cx}px ${slot.cy}px`,
                   transform: isHovered ? "scale(1.05)" : "scale(1)",
                 }}
-                onMouseEnter={() => setHovered(item.platformId)}
+                onMouseEnter={() => setHovered(item.projectId)}
                 onMouseLeave={() => setHovered(null)}
               >
                 <circle
@@ -68,7 +79,7 @@ export function BubbleBreakdownChart({
                   cy={slot.cy}
                   r={radius}
                   fill={slot.fill}
-                  stroke="#FFFFFF"
+                  stroke="var(--t-surface)"
                   strokeWidth="3"
                 />
                 <text
@@ -100,7 +111,7 @@ export function BubbleBreakdownChart({
         {hovered && (
           <div className="pointer-events-none absolute -top-2 right-0 rounded-full bg-[var(--t-primary)] px-3 py-1 text-[11px] font-medium text-[var(--t-primary-ink)] shadow-sm tabular-nums">
             {(() => {
-              const found = top3.find((t) => t.platformId === hovered);
+              const found = top3.find((t) => t.projectId === hovered);
               if (!found) return null;
               return `${found.name}: ${formatCurrency(found.amount, currency, 0)} · ${found.hours.toFixed(1)}h`;
             })()}
@@ -110,7 +121,7 @@ export function BubbleBreakdownChart({
 
       <div className="flex flex-col gap-3.5 pt-1">
         {top3.map((item, idx) => (
-          <div key={item.platformId} className="flex flex-col gap-1.5">
+          <div key={item.projectId} className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <div className="flex items-baseline gap-1 tabular-nums">
                 <span className="text-[22px] font-bold tracking-tight text-[var(--t-ink)]">
@@ -148,6 +159,7 @@ export function BubbleBreakdownChart({
 export function DotMatrixChart({ values }: { values: number[] }) {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
+  const isDark = state.settings.theme === "dark";
   const rows = 6;
   const cols = values.length;
   return (
@@ -168,6 +180,16 @@ export function DotMatrixChart({ values }: { values: number[] }) {
                 : fromBottom >= 2
                 ? "#B4CCFA"
                 : "#DCE6FB"
+              : isDark
+              ? !active
+                ? "#272730"
+                : isPeak
+                ? "#D4F35E"
+                : fromBottom >= 4
+                ? "#B8B3F7"
+                : fromBottom >= 2
+                ? "#6F69B8"
+                : "#403C66"
               : !active
               ? "#F0F0F4"
               : isPeak
@@ -225,7 +247,7 @@ export function MonthlyAnalysisChart({
 
   const earnBarColor = isNordic ? "#2F6FED" : "#D4F35E";
   const hrsBarColor = isNordic ? "#2E7D61" : "#B8B3F7";
-  const hatchBg = isNordic ? "#F7F9FB" : "#2A2A2F";
+  const hatchBg = isNordic ? "#F7F9FB" : state.settings.theme === "dark" ? "#1C1C23" : "#2A2A2F";
   const hatchStroke = isNordic ? "#DCE6FB" : "#4D542E";
   const labelActive = isNordic ? "#16212C" : "#FFFFFF";
   const labelMuted = isNordic ? "#6C7A89" : "#8B8B96";

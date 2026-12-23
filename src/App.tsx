@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
-import type { ChatMessage, NavTab, WorkEntry } from "./types";
+import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { AuthProvider, useAuth } from "./store/AuthContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
-import { getWorkspaceStorageKey, loadLastTheme } from "./lib/auth";
+import {
+  getWorkspaceStorageKey,
+  loadChatSessions,
+  loadLastTheme,
+  saveChatSessions,
+} from "./lib/auth";
 import { openExternalUrl } from "./lib/updater";
 import { isAiConfigured, sendAiChat } from "./lib/ai";
+import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ChatPage } from "./pages/ChatPage";
-import { PlatformsPage } from "./pages/PlatformsPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
 import { TasksPage } from "./pages/TasksPage";
 import { PayoutsPage } from "./pages/PayoutsPage";
 import { TimerPage } from "./pages/TimerPage";
@@ -31,7 +37,19 @@ function getLegalDocFromPath(): LegalDoc | null {
   return null;
 }
 
-function RemotApp({ onOpenLegal }: { onOpenLegal: (doc: LegalDoc) => void }) {
+function deriveChatTitle(prompt: string): string {
+  const collapsed = prompt.trim().replace(/\s+/g, " ");
+  if (collapsed.length <= 44) return collapsed || "New Chat";
+  return `${collapsed.slice(0, 41).trimEnd()}...`;
+}
+
+function RemotApp({
+  accountId,
+  onOpenLegal,
+}: {
+  accountId: string;
+  onOpenLegal: (doc: LegalDoc) => void;
+}) {
   const { state } = useApp();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
@@ -40,19 +58,67 @@ function RemotApp({ onOpenLegal }: { onOpenLegal: (doc: LegalDoc) => void }) {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
 
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
-  const [chatLoading, setChatLoading] = useState(false);
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() =>
+    loadChatSessions(accountId)
+  );
+  const [activeChatId, setActiveChatId] = useState<string | null>(
+    () => loadChatSessions(accountId)[0]?.id ?? null
+  );
+  const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
 
   const updater = useUpdater();
+
+  useEffect(() => {
+    saveChatSessions(accountId, chatSessions);
+  }, [accountId, chatSessions]);
 
   if (!state.setupCompleted) {
     return <SetupWizard />;
   }
 
+  const activeSession = chatSessions.find((s) => s.id === activeChatId) ?? null;
+  const activeMessages = activeSession?.messages ?? [];
+  const isChatLoading = Boolean(loadingChatId && loadingChatId === activeChatId);
+
   const openImport = (file?: File) => {
     setImportInitialFile(file ?? null);
     setImportModalOpen(true);
+  };
+
+  const handleNewChat = () => {
+    setActiveChatId(null);
+    setChatError(null);
+  };
+
+  const handleSelectChat = (id: string) => {
+    setActiveChatId(id);
+    setChatError(null);
+  };
+
+  const handleRenameChat = (id: string, title: string) => {
+    const clean = title.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!clean) return;
+    setChatSessions((prev) =>
+      prev.map((session) =>
+        session.id === id
+          ? { ...session, title: clean, updatedAt: new Date().toISOString() }
+          : session
+      )
+    );
+  };
+
+  const handleDeleteChat = (id: string) => {
+    setChatSessions((prev) => {
+      const next = prev.filter((session) => session.id !== id);
+      if (activeChatId === id) {
+        setActiveChatId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+    if (activeChatId === id) {
+      setChatError(null);
+    }
   };
 
   const handleSendChat = async (promptText: string, navigateToChat = false) => {
@@ -61,38 +127,72 @@ function RemotApp({ onOpenLegal }: { onOpenLegal: (doc: LegalDoc) => void }) {
     if (navigateToChat) {
       setActiveTab("chat");
     }
-    if (chatLoading) return;
+    if (loadingChatId) return;
 
     if (!isAiConfigured(state.settings.ai)) {
       setChatError("Configure your AI provider and model in Settings first.");
       return;
     }
 
+    const now = new Date().toISOString();
     const userMsg: ChatMessage = {
       id: `msg-u-${Date.now().toString(36)}`,
       role: "user",
       content: clean,
-      createdAt: new Date().toISOString(),
+      createdAt: now,
     };
-    const prevMessages = chatMessages;
-    const nextMessages = [...prevMessages, userMsg];
-    setChatMessages(nextMessages);
-    setChatLoading(true);
+
+    const existing = chatSessions.find((s) => s.id === activeChatId) ?? null;
+    const prevMessages = existing?.messages ?? [];
+    const targetChatId = existing?.id ?? `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+    if (existing) {
+      setChatSessions((prev) =>
+        prev
+          .map((session) =>
+            session.id === targetChatId
+              ? { ...session, messages: [...session.messages, userMsg], updatedAt: now }
+              : session
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      );
+    } else {
+      const nextSession: ChatSession = {
+        id: targetChatId,
+        title: deriveChatTitle(clean),
+        messages: [userMsg],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setChatSessions((prev) => [nextSession, ...prev]);
+      setActiveChatId(targetChatId);
+    }
+
+    setLoadingChatId(targetChatId);
     setChatError(null);
 
     try {
       const reply = await sendAiChat(state.settings.ai, prevMessages, clean, state);
+      const replyTime = new Date().toISOString();
       const assistantMsg: ChatMessage = {
         id: `msg-a-${Date.now().toString(36)}`,
         role: "assistant",
         content: reply,
-        createdAt: new Date().toISOString(),
+        createdAt: replyTime,
       };
-      setChatMessages([...nextMessages, assistantMsg]);
+      setChatSessions((prev) =>
+        prev
+          .map((session) =>
+            session.id === targetChatId
+              ? { ...session, messages: [...session.messages, assistantMsg], updatedAt: replyTime }
+              : session
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      );
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "AI request failed.");
     } finally {
-      setChatLoading(false);
+      setLoadingChatId((cur) => (cur === targetChatId ? null : cur));
     }
   };
 
@@ -117,8 +217,8 @@ function RemotApp({ onOpenLegal }: { onOpenLegal: (doc: LegalDoc) => void }) {
       >
         {activeTab === "overview" && (
           <OverviewPage
-            chatMessageCount={chatMessages.length}
-            chatLoading={chatLoading}
+            chatMessageCount={activeMessages.length}
+            chatLoading={isChatLoading}
             onSubmitChat={(prompt) => void handleSendChat(prompt, true)}
             onOpenChat={() => setActiveTab("chat")}
             onQuickLog={() => {
@@ -126,27 +226,29 @@ function RemotApp({ onOpenLegal }: { onOpenLegal: (doc: LegalDoc) => void }) {
               setLogModalOpen(true);
             }}
             onOpenTimer={() => setActiveTab("timer")}
-            onOpenPlatforms={() => setActiveTab("platforms")}
+            onOpenProjects={() => setActiveTab("projects")}
             onOpenImport={openImport}
             onOpenSettings={() => setActiveTab("settings")}
           />
         )}
         {activeTab === "chat" && (
           <ChatPage
-            messages={chatMessages}
-            loading={chatLoading}
+            sessions={chatSessions}
+            activeChatId={activeChatId}
+            messages={activeMessages}
+            loading={isChatLoading}
             error={chatError}
             onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
-            onClear={() => {
-              setChatMessages([]);
-              setChatError(null);
-            }}
+            onNewChat={handleNewChat}
+            onSelectChat={handleSelectChat}
+            onRenameChat={handleRenameChat}
+            onDeleteChat={handleDeleteChat}
             onOpenImport={openImport}
             onOpenSettings={() => setActiveTab("settings")}
           />
         )}
-        {activeTab === "platforms" && (
-          <PlatformsPage
+        {activeTab === "projects" && (
+          <ProjectsPage
             searchQuery={searchQuery}
             onOpenExternal={(url) => void openExternalUrl(url)}
           />
@@ -226,7 +328,10 @@ function AppGate() {
     document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute("content", theme === "nordic" ? "#F6F8FA" : "#18181B");
+      meta.setAttribute(
+        "content",
+        theme === "nordic" ? "#F6F8FA" : theme === "dark" ? "#0E0E11" : "#18181B"
+      );
     }
   }, []);
 
@@ -248,11 +353,7 @@ function AppGate() {
   }
 
   if (bootstrapping) {
-    return (
-      <div className="min-h-screen bg-[var(--t-canvas)] flex items-center justify-center">
-        <div className="h-6 w-6 rounded-full border-2 border-[var(--t-border)] border-t-[var(--t-primary)] animate-spin" />
-      </div>
-    );
+    return <LoadingScreen theme={loadLastTheme()} />;
   }
 
   if (!currentUser) {
@@ -288,7 +389,7 @@ function AppGate() {
       accountProfile={{ name: currentUser.name, email: currentUser.email }}
       cloudSyncEnabled={!currentUser.isLocalDevAdmin}
     >
-      <RemotApp onOpenLegal={(doc) => navigateLegal(doc)} />
+      <RemotApp accountId={currentUser.id} onOpenLegal={(doc) => navigateLegal(doc)} />
     </AppProvider>
   );
 }

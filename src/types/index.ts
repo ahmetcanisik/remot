@@ -13,21 +13,22 @@ export type BillingType = "hourly" | "task" | "project";
 
 export type PayoutCycle = "weekly" | "biweekly" | "monthly" | "per_task" | "manual";
 
-export type PlatformColor = "lavender" | "charcoal" | "lime" | "slate" | "indigo" | "emerald";
+export type ProjectColor = "lavender" | "charcoal" | "lime" | "slate" | "indigo" | "emerald";
 
-export type PlatformStatus = "active" | "paused";
+export type ProjectStatus = "active" | "paused";
 
-export interface Platform {
+export interface Project {
   id: string;
   name: string;
+  platform: string;
   sector: Sector;
   billingType: BillingType;
   defaultRate: number;
   feePercent: number;
   payoutCycle: PayoutCycle;
-  color: PlatformColor;
+  color: ProjectColor;
   portalUrl?: string;
-  status: PlatformStatus;
+  status: ProjectStatus;
   createdAt: string;
 }
 
@@ -35,7 +36,7 @@ export type WorkStatus = "active" | "review" | "pending_payout" | "paid";
 
 export interface WorkEntry {
   id: string;
-  platformId: string;
+  projectId: string;
   title: string;
   date: string;
   dueDate?: string;
@@ -51,7 +52,7 @@ export interface WorkEntry {
 }
 
 export interface ActiveTimer {
-  platformId: string;
+  projectId: string;
   title: string;
   rate: number;
   startedAt: number | null;
@@ -66,14 +67,14 @@ export type Timeframe = "today" | "week" | "month" | "year" | "all";
 export type NavTab =
   | "overview"
   | "chat"
-  | "platforms"
+  | "projects"
   | "tasks"
   | "payouts"
   | "timer"
   | "analytics"
   | "settings";
 
-export type AppTheme = "obsidian" | "nordic";
+export type AppTheme = "obsidian" | "nordic" | "dark";
 
 export type AiProviderId =
   | "openai"
@@ -99,11 +100,20 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+export interface ChatSession {
+  id: string;
+  title: string;
+  messages: ChatMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ExtractedImportItem {
   id: string;
   selected: boolean;
-  platformName: string;
-  platformId: string;
+  projectName: string;
+  projectId: string;
+  platform: string;
   sector: Sector;
   title: string;
   date: string;
@@ -124,12 +134,35 @@ export interface UserSettings {
 }
 
 export interface AppState {
-  platforms: Platform[];
+  projects: Project[];
   entries: WorkEntry[];
   timer: ActiveTimer | null;
   settings: UserSettings;
   setupCompleted: boolean;
 }
+
+export const PLATFORMS: string[] = [
+  "Outlier",
+  "DataAnnotation",
+  "AppenExperts",
+  "Scale AI",
+  "Remotasks",
+  "Alignerr",
+  "Stellar AI",
+  "Mercor",
+  "TELUS Digital",
+  "OneForma",
+  "Welocalize",
+  "Upwork",
+  "Fiverr",
+  "Toptal",
+  "Freelancer",
+  "Prolific",
+  "UserTesting",
+  "uTest",
+  "Clickworker",
+  "Direct Client",
+];
 
 export const SECTORS: Sector[] = [
   "AI Training",
@@ -143,8 +176,8 @@ export const SECTORS: Sector[] = [
   "Other",
 ];
 
-export const PLATFORM_COLORS: Record<
-  PlatformColor,
+export const PROJECT_COLORS: Record<
+  ProjectColor,
   { bg: string; hex: string; text: string; bar: string }
 > = {
   lavender: { bg: "bg-[#B8B3F7]", hex: "#B8B3F7", text: "text-[#16161A]", bar: "#B8B3F7" },

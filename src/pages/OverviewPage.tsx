@@ -25,7 +25,7 @@ interface OverviewPageProps {
   onOpenChat: () => void;
   onQuickLog: () => void;
   onOpenTimer: () => void;
-  onOpenPlatforms: () => void;
+  onOpenProjects: () => void;
   onOpenImport: (file?: File) => void;
   onOpenSettings: () => void;
 }
@@ -37,7 +37,7 @@ export function OverviewPage({
   onOpenChat,
   onQuickLog,
   onOpenTimer,
-  onOpenPlatforms,
+  onOpenProjects,
   onOpenImport,
   onOpenSettings,
 }: OverviewPageProps) {
@@ -47,7 +47,7 @@ export function OverviewPage({
 
   const metrics = computeOverviewMetrics(
     state.entries,
-    state.platforms,
+    state.projects,
     timeframe,
     state.settings.monthlyGoal
   );
@@ -77,7 +77,7 @@ export function OverviewPage({
             Work Overview
           </h1>
           <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
-            Track your remote income across every platform.
+            Track your remote income across every project.
           </p>
         </div>
 
@@ -150,8 +150,8 @@ export function OverviewPage({
                 <span className="text-[14px] font-semibold text-[var(--t-ink)]">Earnings</span>
               </div>
               <button
-                onClick={onOpenPlatforms}
-                title="View Platforms"
+                onClick={onOpenProjects}
+                title="View Projects"
                 className="h-7 w-7 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] cursor-pointer"
               >
                 <MoreVertical className="h-4 w-4" />

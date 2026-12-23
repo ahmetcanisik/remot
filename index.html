@@ -18,7 +18,23 @@
     />
   </head>
   <body class="bg-[var(--t-shell)] text-[var(--t-ink)] antialiased selection:bg-[var(--t-accent)] selection:text-[var(--t-accent-ink)]">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#18181b;color:#ffffff;font-family:'Plus Jakarta Sans',system-ui,sans-serif;"
+      >
+        <svg width="56" height="56" viewBox="0 0 36 36" fill="none" style="animation:splash-pulse 1.8s ease-in-out infinite;">
+          <rect x="0.75" y="0.75" width="34.5" height="34.5" rx="9.5" fill="#242429" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+          <path d="M12 25.5V16c0-4 3-5.5 7.2-5.5h4.6" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="23.4" cy="23.2" r="3.1" fill="#D4F35E"/>
+        </svg>
+        <style>
+          @keyframes splash-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(0.94); opacity: 0.72; }
+          }
+        </style>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

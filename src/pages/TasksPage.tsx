@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { PLATFORM_COLORS, type WorkEntry, type WorkStatus } from "../types";
+import { PROJECT_COLORS, type WorkEntry, type WorkStatus } from "../types";
 import { useApp } from "../store/AppContext";
 import { formatCurrency } from "../lib/analytics";
+import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
 const STATUS_META: Record<
   WorkStatus,
@@ -42,23 +43,32 @@ interface TasksPageProps {
 export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: TasksPageProps) {
   const { state, setEntryStatus, deleteEntry } = useApp();
   const [statusFilter, setStatusFilter] = useState<WorkStatus | "all">("all");
-  const [platformFilter, setPlatformFilter] = useState<string>("all");
+  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
 
-  const platformMap = new Map(state.platforms.map((p) => [p.id, p]));
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, projectFilter, searchQuery]);
+
+  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
 
   const filtered = state.entries
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date))
     .filter((e) => {
       if (statusFilter !== "all" && e.status !== statusFilter) return false;
-      if (platformFilter !== "all" && e.platformId !== platformFilter) return false;
+      if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
       const q = searchQuery.trim().toLowerCase();
       if (q) {
-        const pName = platformMap.get(e.platformId)?.name.toLowerCase() ?? "";
-        return e.title.toLowerCase().includes(q) || pName.includes(q);
+        const prj = projectMap.get(e.projectId);
+        const pName = prj?.name.toLowerCase() ?? "";
+        const pPlatform = prj?.platform.toLowerCase() ?? "";
+        return e.title.toLowerCase().includes(q) || pName.includes(q) || pPlatform.includes(q);
       }
       return true;
     });
+
+  const paged = paginate(filtered, page, PAGE_SIZE);
 
   const counts = {
     all: state.entries.length,
@@ -116,7 +126,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
               <span
                 className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
                   statusFilter === st
-                    ? "bg-white/20 text-white"
+                    ? "bg-black/15 text-current"
                     : "bg-[var(--t-surface-hover)] text-[var(--t-ink)]"
                 }`}
               >
@@ -127,14 +137,14 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
         </div>
 
         <select
-          value={platformFilter}
-          onChange={(e) => setPlatformFilter(e.target.value)}
+          value={projectFilter}
+          onChange={(e) => setProjectFilter(e.target.value)}
           className="rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-1.5 text-xs font-semibold text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
         >
-          <option value="all">All Platforms</option>
-          {state.platforms.map((p) => (
+          <option value="all">All Projects</option>
+          {state.projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name}
             </option>
           ))}
         </select>
@@ -150,10 +160,11 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[var(--t-divider)]">
-            {filtered.map((entry) => {
-              const p = platformMap.get(entry.platformId);
-              const color = PLATFORM_COLORS[p?.color ?? "lavender"];
+          <>
+            <div className="divide-y divide-[var(--t-divider)]">
+              {paged.items.map((entry) => {
+              const p = projectMap.get(entry.projectId);
+              const color = PROJECT_COLORS[p?.color ?? "lavender"];
               const meta = STATUS_META[entry.status];
               return (
                 <div
@@ -172,6 +183,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
                       <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--t-muted)] mt-0.5 flex-wrap">
                         <span className="text-[var(--t-ink)]/80 font-semibold">
                           {p?.name ?? "Unknown"}
+                          {p?.platform && p.platform !== p.name ? ` · ${p.platform}` : ""}
                         </span>
                         <span>·</span>
                         <span className="tabular-nums">{entry.date}</span>
@@ -227,7 +239,15 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
                 </div>
               );
             })}
-          </div>
+            </div>
+            <Pagination
+              page={paged.safePage}
+              totalItems={filtered.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              className="px-5 py-3.5"
+            />
+          </>
         )}
       </div>
     </div>

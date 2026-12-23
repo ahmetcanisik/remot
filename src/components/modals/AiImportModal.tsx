@@ -11,7 +11,7 @@ interface AiImportModalProps {
   onClose: () => void;
   initialFile?: File | null;
   onOpenSettings: () => void;
-  onImported?: (summary: { addedEntries: number; addedPlatforms: number }) => void;
+  onImported?: (summary: { addedEntries: number; addedProjects: number }) => void;
 }
 
 export function AiImportModal({
@@ -76,10 +76,10 @@ export function AiImportModal({
 
   const selectedItems = items.filter((i) => i.selected);
   const selectedTotal = selectedItems.reduce((sum, item) => {
-    const plat = state.platforms.find((p) => p.id === item.platformId);
-    const billing = plat?.billingType ?? "hourly";
+    const prj = state.projects.find((p) => p.id === item.projectId);
+    const billing = prj?.billingType ?? "hourly";
     const gross = billing === "hourly" ? item.hours * item.rate : item.quantity * item.rate;
-    const fee = (gross * (plat?.feePercent ?? 0)) / 100;
+    const fee = (gross * (prj?.feePercent ?? 0)) / 100;
     return sum + (gross - fee);
   }, 0);
 
@@ -212,10 +212,10 @@ export function AiImportModal({
             <div className="overflow-y-auto overflow-x-auto flex-1 min-h-0 rounded-2xl border border-[var(--t-border)]">
               <div className="divide-y divide-[var(--t-divider)] min-w-[620px]">
                 {items.map((item) => {
-                  const matchedPlat = state.platforms.find((p) => p.id === item.platformId);
-                  const billing = matchedPlat?.billingType ?? "hourly";
+                  const matchedPrj = state.projects.find((p) => p.id === item.projectId);
+                  const billing = matchedPrj?.billingType ?? "hourly";
                   const gross = billing === "hourly" ? item.hours * item.rate : item.quantity * item.rate;
-                  const fee = (gross * (matchedPlat?.feePercent ?? 0)) / 100;
+                  const fee = (gross * (matchedPrj?.feePercent ?? 0)) / 100;
                   const net = gross - fee;
                   return (
                     <div
@@ -240,33 +240,34 @@ export function AiImportModal({
                       </div>
 
                       <select
-                        value={item.platformId || `__new__:${item.platformName}`}
+                        value={item.projectId || `__new__:${item.projectName}`}
                         onChange={(e) => {
                           const v = e.target.value;
                           if (v.startsWith("__new__:")) {
                             updateItem(item.id, {
-                              platformId: "",
-                              platformName: v.slice("__new__:".length),
+                              projectId: "",
+                              projectName: v.slice("__new__:".length),
                             });
                           } else {
-                            const found = state.platforms.find((p) => p.id === v);
+                            const found = state.projects.find((p) => p.id === v);
                             updateItem(item.id, {
-                              platformId: v,
-                              platformName: found?.name ?? item.platformName,
+                              projectId: v,
+                              projectName: found?.name ?? item.projectName,
+                              platform: found?.platform ?? item.platform,
                               sector: found?.sector ?? item.sector,
                             });
                           }
                         }}
                         className="col-span-2 rounded-xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-2 py-1.5 font-semibold text-[var(--t-ink)] outline-none"
                       >
-                        {state.platforms.map((p) => (
+                        {state.projects.map((p) => (
                           <option key={p.id} value={p.id}>
                             {p.name}
                           </option>
                         ))}
-                        {!item.platformId && (
-                          <option value={`__new__:${item.platformName}`}>
-                            New: {item.platformName}
+                        {!item.projectId && (
+                          <option value={`__new__:${item.projectName}`}>
+                            New: {item.projectName}
                           </option>
                         )}
                       </select>

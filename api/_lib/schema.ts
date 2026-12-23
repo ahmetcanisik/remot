@@ -51,6 +51,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     id TEXT NOT NULL,
     name TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT '',
     sector TEXT NOT NULL,
     billing_type TEXT NOT NULL,
     default_rate DOUBLE PRECISION NOT NULL DEFAULT 0,
@@ -63,6 +64,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (user_id, id)
   )`,
+  `ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT ''`,
   `CREATE TABLE IF NOT EXISTS work_entries (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     id TEXT NOT NULL,
@@ -89,8 +91,8 @@ export const SCHEMA_STATEMENTS: string[] = [
     monthly_goal DOUBLE PRECISION NOT NULL DEFAULT 3500,
     weekly_hours_goal DOUBLE PRECISION NOT NULL DEFAULT 32,
     theme TEXT NOT NULL DEFAULT 'obsidian',
-    ai_provider TEXT NOT NULL DEFAULT 'openai',
-    ai_model TEXT NOT NULL DEFAULT 'gpt-4o-mini',
+    ai_provider TEXT NOT NULL DEFAULT 'gemini',
+    ai_model TEXT NOT NULL DEFAULT 'gemini-2.5-flash-lite',
     ai_custom_model TEXT NOT NULL DEFAULT '',
     ai_use_custom_model BOOLEAN NOT NULL DEFAULT FALSE,
     ai_base_url TEXT NOT NULL DEFAULT '',

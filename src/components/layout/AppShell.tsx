@@ -46,8 +46,8 @@ interface AppShellProps {
 
 const SIDEBAR_COLLAPSED_KEY = "remot_sidebar_collapsed";
 
-type BadgeTab = "platforms" | "tasks" | "payouts";
-type SeenBadgeMap = Partial<Record<BadgeTab, number>>;
+type BadgeTab = "projects" | "tasks" | "payouts";
+type SeenBadgeMap = Partial<Record<BadgeTab | "notifications", number>>;
 
 function loadSidebarCollapsed(): boolean {
   try {
@@ -61,8 +61,14 @@ function loadSeenBadges(storageKey: string): SeenBadgeMap {
   try {
     const raw = localStorage.getItem(storageKey);
     if (!raw) return {};
-    const parsed = JSON.parse(raw) as SeenBadgeMap;
-    return parsed && typeof parsed === "object" ? parsed : {};
+    const parsed = JSON.parse(raw) as SeenBadgeMap & { platforms?: number };
+    if (!parsed || typeof parsed !== "object") return {};
+    return {
+      projects: typeof parsed.projects === "number" ? parsed.projects : parsed.platforms,
+      tasks: parsed.tasks,
+      payouts: parsed.payouts,
+      notifications: typeof parsed.notifications === "number" ? parsed.notifications : undefined,
+    };
   } catch {
     return {};
   }
@@ -110,22 +116,23 @@ export function AppShell({
   const pendingPayoutsCount = state.entries.filter(
     (e) => e.status === "pending_payout" || e.status === "review"
   ).length;
+  const bellRawCount = pendingPayoutsCount + (update?.availableVersion ? 1 : 0);
 
   const rawCounts = useMemo<Record<BadgeTab, number>>(
     () => ({
-      platforms: state.platforms.length,
+      projects: state.projects.length,
       tasks: activeTasksCount,
       payouts: pendingPayoutsCount,
     }),
-    [state.platforms.length, activeTasksCount, pendingPayoutsCount]
+    [state.projects.length, activeTasksCount, pendingPayoutsCount]
   );
 
-  // Sync seen counts when items are deleted/completed or while actively viewing a tab
+  // Sync seen counts when items are deleted/completed or while actively viewing a tab/bell
   useEffect(() => {
     setSeenBadges((prev) => {
       let changed = false;
       const next: SeenBadgeMap = { ...prev };
-      (["platforms", "tasks", "payouts"] as BadgeTab[]).forEach((key) => {
+      (["projects", "tasks", "payouts"] as BadgeTab[]).forEach((key) => {
         const current = rawCounts[key];
         const seen = next[key];
         if (activeTab === key) {
@@ -138,6 +145,15 @@ export function AppShell({
           changed = true;
         }
       });
+      if (bellOpen) {
+        if (next.notifications !== bellRawCount) {
+          next.notifications = bellRawCount;
+          changed = true;
+        }
+      } else if (typeof next.notifications === "number" && next.notifications > bellRawCount) {
+        next.notifications = bellRawCount;
+        changed = true;
+      }
       if (changed) {
         try {
           localStorage.setItem(seenBadgesKey, JSON.stringify(next));
@@ -148,10 +164,26 @@ export function AppShell({
       }
       return prev;
     });
-  }, [activeTab, rawCounts, seenBadgesKey]);
+  }, [activeTab, rawCounts, seenBadgesKey, bellOpen, bellRawCount]);
+
+  const handleToggleBell = () => {
+    const opening = !bellOpen;
+    setBellOpen(opening);
+    if (opening) {
+      setSeenBadges((prev) => {
+        const next: SeenBadgeMap = { ...prev, notifications: bellRawCount };
+        try {
+          localStorage.setItem(seenBadgesKey, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
+  };
 
   const handleSelectTab = (tab: NavTab) => {
-    if (tab === "platforms" || tab === "tasks" || tab === "payouts") {
+    if (tab === "projects" || tab === "tasks" || tab === "payouts") {
       setSeenBadges((prev) => {
         const next: SeenBadgeMap = { ...prev, [tab]: rawCounts[tab] };
         try {
@@ -175,10 +207,10 @@ export function AppShell({
     { id: "overview", label: "Overview", icon: <LayoutGrid className="h-[18px] w-[18px] shrink-0" /> },
     { id: "chat", label: "Chat", icon: <MessageSquare className="h-[18px] w-[18px] shrink-0" /> },
     {
-      id: "platforms",
-      label: "Platforms",
+      id: "projects",
+      label: "Projects",
       icon: <Layers className="h-[18px] w-[18px] shrink-0" />,
-      badge: getUnseenBadge("platforms"),
+      badge: getUnseenBadge("projects"),
     },
     {
       id: "tasks",
@@ -216,8 +248,8 @@ export function AppShell({
       ? "bg-red-400"
       : "bg-transparent";
 
-  const timerPlatform = state.platforms.find((p) => p.id === state.timer?.platformId);
-  const bellCount = pendingPayoutsCount + (update?.availableVersion ? 1 : 0);
+  const timerProject = state.projects.find((p) => p.id === state.timer?.projectId);
+  const bellCount = bellOpen ? 0 : Math.max(0, bellRawCount - (seenBadges.notifications ?? 0));
   const isNordic = state.settings.theme === "nordic";
 
   const renderAccountPopover = (alignClass: string) => (
@@ -438,7 +470,7 @@ export function AppShell({
                     {formatStopwatch(elapsed)}
                   </div>
                   <div className="text-[11px] font-semibold opacity-80 truncate">
-                    {timerPlatform?.name ?? "Session"}
+                    {timerProject?.name ?? "Session"}
                   </div>
                 </div>
                 <button
@@ -456,7 +488,7 @@ export function AppShell({
                     Track Session
                   </div>
                   <div className="text-[11px] font-medium opacity-75 mt-1 leading-snug">
-                    Log live billable hours across platforms.
+                    Log live billable hours across projects.
                   </div>
                 </div>
                 <button
@@ -503,7 +535,7 @@ export function AppShell({
             <Search className="h-4 w-4" />
           </button>
           <button
-            onClick={() => setBellOpen((v) => !v)}
+            onClick={handleToggleBell}
             className="relative h-9 w-9 rounded-full bg-[var(--t-shell-hover)] flex items-center justify-center"
             aria-label="Notifications"
           >
@@ -604,7 +636,7 @@ export function AppShell({
 
             <div className="relative">
               <button
-                onClick={() => setBellOpen((v) => !v)}
+                onClick={handleToggleBell}
                 className="relative h-10 w-10 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
                 aria-label="Notifications"
               >
@@ -694,7 +726,7 @@ export function AppShell({
           <button
             onClick={() => setMoreOpen((v) => !v)}
             className={`flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-bold ${
-              ["platforms", "payouts", "analytics", "settings"].includes(activeTab)
+              ["projects", "payouts", "analytics", "settings"].includes(activeTab)
                 ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
                 : "text-[var(--t-shell-muted)]"
             }`}
@@ -717,7 +749,7 @@ export function AppShell({
           >
             {(
               [
-                { id: "platforms", label: "Platforms", icon: <Layers className="h-4 w-4" /> },
+                { id: "projects", label: "Projects", icon: <Layers className="h-4 w-4" /> },
                 { id: "payouts", label: "Payouts", icon: <Wallet className="h-4 w-4" /> },
                 { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
                 { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },

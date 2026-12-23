@@ -8,19 +8,19 @@ interface QuickLogModalProps {
   open: boolean;
   onClose: () => void;
   editingEntry?: WorkEntry | null;
-  defaultPlatformId?: string;
+  defaultProjectId?: string;
 }
 
 export function QuickLogModal({
   open,
   onClose,
   editingEntry,
-  defaultPlatformId,
+  defaultProjectId,
 }: QuickLogModalProps) {
   const { state, addEntry, updateEntry } = useApp();
   const currencySym = CURRENCY_SYMBOLS[state.settings.currency];
 
-  const [platformId, setPlatformId] = useState("");
+  const [projectId, setProjectId] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [hours, setHours] = useState("2");
@@ -31,7 +31,7 @@ export function QuickLogModal({
   useEffect(() => {
     if (!open) return;
     if (editingEntry) {
-      setPlatformId(editingEntry.platformId);
+      setProjectId(editingEntry.projectId);
       setTitle(editingEntry.title);
       setDate(editingEntry.date);
       setHours(String(editingEntry.hours));
@@ -40,8 +40,8 @@ export function QuickLogModal({
       setStatus(editingEntry.status);
     } else {
       const initial =
-        state.platforms.find((p) => p.id === defaultPlatformId) ?? state.platforms[0];
-      setPlatformId(initial?.id ?? "");
+        state.projects.find((p) => p.id === defaultProjectId) ?? state.projects[0];
+      setProjectId(initial?.id ?? "");
       setTitle("");
       setDate(new Date().toISOString().slice(0, 10));
       setHours("2");
@@ -49,22 +49,22 @@ export function QuickLogModal({
       setRate(initial ? String(initial.defaultRate) : "25");
       setStatus("active");
     }
-  }, [open, editingEntry, defaultPlatformId, state.platforms]);
+  }, [open, editingEntry, defaultProjectId, state.projects]);
 
   if (!open) return null;
 
-  const selectedPlatform = state.platforms.find((p) => p.id === platformId);
-  const billingType = selectedPlatform?.billingType ?? "hourly";
+  const selectedProject = state.projects.find((p) => p.id === projectId);
+  const billingType = selectedProject?.billingType ?? "hourly";
   const hrsNum = Math.max(0, Number(hours) || 0);
   const qtyNum = Math.max(0, Number(quantity) || 0);
   const rateNum = Math.max(0, Number(rate) || 0);
   const gross = billingType === "hourly" ? hrsNum * rateNum : qtyNum * rateNum;
-  const fee = (gross * (selectedPlatform?.feePercent ?? 0)) / 100;
+  const fee = (gross * (selectedProject?.feePercent ?? 0)) / 100;
   const net = gross - fee;
 
-  const handlePlatformChange = (id: string) => {
-    setPlatformId(id);
-    const p = state.platforms.find((item) => item.id === id);
+  const handleProjectChange = (id: string) => {
+    setProjectId(id);
+    const p = state.projects.find((item) => item.id === id);
     if (p && !editingEntry) {
       setRate(String(p.defaultRate));
     }
@@ -72,11 +72,11 @@ export function QuickLogModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!platformId) return;
+    if (!projectId) return;
     if (editingEntry) {
       updateEntry({
         ...editingEntry,
-        platformId,
+        projectId,
         title: title.trim() || "Work Session",
         date,
         hours: hrsNum,
@@ -86,7 +86,7 @@ export function QuickLogModal({
       });
     } else {
       addEntry({
-        platformId,
+        projectId,
         title: title.trim() || "Work Session",
         date,
         hours: hrsNum,
@@ -113,24 +113,24 @@ export function QuickLogModal({
           </button>
         </div>
 
-        {state.platforms.length === 0 ? (
+        {state.projects.length === 0 ? (
           <div className="py-6 text-center text-sm text-[var(--t-muted)]">
-            Add a platform first before logging work.
+            Add a project first before logging work.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[var(--t-muted)]">Platform</span>
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Project</span>
                 <select
-                  value={platformId}
-                  onChange={(e) => handlePlatformChange(e.target.value)}
+                  value={projectId}
+                  onChange={(e) => handleProjectChange(e.target.value)}
                   className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                   required
                 >
-                  {state.platforms.map((p) => (
+                  {state.projects.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name}
+                      {p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name}
                     </option>
                   ))}
                 </select>
@@ -236,7 +236,7 @@ export function QuickLogModal({
 
             <div className="flex items-center justify-between rounded-2xl bg-[var(--t-surface-hover)] px-4 py-3 mt-1">
               <div className="text-xs font-medium text-[var(--t-muted)]">
-                Net estimate{selectedPlatform?.feePercent ? ` (-${selectedPlatform.feePercent}% fee)` : ""}
+                Net estimate{selectedProject?.feePercent ? ` (-${selectedProject.feePercent}% fee)` : ""}
               </div>
               <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums">
                 {currencySym}

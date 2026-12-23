@@ -14,12 +14,12 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { PLATFORM_COLORS, type AiProviderId, type Platform } from "../../types";
+import { PROJECT_COLORS, type AiProviderId, type Project } from "../../types";
 import { useApp } from "../../store/AppContext";
 import { useAuth } from "../../store/AuthContext";
-import { PLATFORM_PRESETS, type PlatformPreset } from "../../data/seed";
+import { PROJECT_PRESETS, type ProjectPreset } from "../../data/seed";
 import { AI_PROVIDERS, getProviderMeta } from "../../lib/ai";
-import { PlatformModal } from "../modals/PlatformModal";
+import { ProjectModal } from "../modals/ProjectModal";
 import { RemotLogo } from "../brand/RemotLogo";
 
 const OTHER_MODEL = "__other__";
@@ -27,19 +27,19 @@ const OTHER_MODEL = "__other__";
 const STEPS = [
   { id: 1, label: "Welcome" },
   { id: 2, label: "AI Model" },
-  { id: 3, label: "Platforms" },
+  { id: 3, label: "Projects" },
   { id: 4, label: "Theme" },
 ] as const;
 
 export function SetupWizard() {
-  const { state, addPlatform, deletePlatform, updateSettings, completeSetup } = useApp();
+  const { state, addProject, deleteProject, updateSettings, completeSetup } = useApp();
   const { currentUser, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const firstName = currentUser?.name?.trim().split(/\s+/)[0] || "";
   const [showKey, setShowKey] = useState(false);
   const [presetQuery, setPresetQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingPlatform, setEditingPlatform] = useState<Platform | null>(null);
+  const [editingProject, setEditingProject] = useState<Project | null>(null);
 
   const ai = state.settings.ai;
   const providerMeta = getProviderMeta(ai.provider);
@@ -67,15 +67,16 @@ export function SetupWizard() {
     }
   };
 
-  const togglePreset = (preset: PlatformPreset) => {
-    const existing = state.platforms.find(
+  const togglePreset = (preset: ProjectPreset) => {
+    const existing = state.projects.find(
       (p) => p.name.toLowerCase() === preset.name.toLowerCase()
     );
     if (existing) {
-      deletePlatform(existing.id);
+      deleteProject(existing.id);
     } else {
-      addPlatform({
+      addProject({
         name: preset.name,
+        platform: preset.platform,
         sector: preset.sector,
         billingType: preset.billingType,
         defaultRate: preset.defaultRate,
@@ -88,13 +89,13 @@ export function SetupWizard() {
     }
   };
 
-  const filteredPresets = PLATFORM_PRESETS.filter((p) => {
+  const filteredPresets = PROJECT_PRESETS.filter((p) => {
     const q = presetQuery.trim().toLowerCase();
     if (!q) return true;
-    return p.name.toLowerCase().includes(q) || p.sector.toLowerCase().includes(q);
+    return p.name.toLowerCase().includes(q) || p.platform.toLowerCase().includes(q) || p.sector.toLowerCase().includes(q);
   });
 
-  const existingNames = new Set(state.platforms.map((p) => p.name.toLowerCase()));
+  const existingNames = new Set(state.projects.map((p) => p.name.toLowerCase()));
 
   return (
     <div className="min-h-screen bg-[var(--t-canvas)] text-[var(--t-ink)] flex items-center justify-center p-4 sm:p-6">
@@ -164,8 +165,8 @@ export function SetupWizard() {
                   },
                   {
                     icon: <Layers className="h-4 w-4" />,
-                    title: "Platforms",
-                    desc: "Pick or add where you work.",
+                    title: "Projects",
+                    desc: "Pick or add what you work on.",
                   },
                   {
                     icon: <Palette className="h-4 w-4" />,
@@ -336,15 +337,15 @@ export function SetupWizard() {
             </>
           )}
 
-          {/* Step 3: Platforms */}
+          {/* Step 3: Projects */}
           {step === 3 && (
             <>
               <div>
                 <h2 className="text-2xl font-bold tracking-tight text-[var(--t-ink)]">
-                  Work Platforms
+                  Projects
                 </h2>
                 <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-1">
-                  Select known platforms or add your own.
+                  Select quick presets or add your own project.
                 </p>
               </div>
 
@@ -355,7 +356,7 @@ export function SetupWizard() {
                     type="text"
                     value={presetQuery}
                     onChange={(e) => setPresetQuery(e.target.value)}
-                    placeholder="Filter platforms..."
+                    placeholder="Filter presets..."
                     className="w-full bg-transparent text-sm font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none"
                   />
                 </div>
@@ -388,23 +389,23 @@ export function SetupWizard() {
                 <button
                   type="button"
                   onClick={() => {
-                    setEditingPlatform(null);
+                    setEditingProject(null);
                     setModalOpen(true);
                   }}
                   className="w-full inline-flex items-center justify-center gap-1.5 rounded-2xl border border-dashed border-[var(--t-border-hover)] hover:bg-[var(--t-surface-hover)] py-2.5 text-xs font-bold text-[var(--t-ink)] cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Custom Platform
+                  Add Custom Project
                 </button>
 
-                {state.platforms.length > 0 && (
+                {state.projects.length > 0 && (
                   <div className="flex flex-col gap-1.5">
                     <div className="text-[11px] font-bold uppercase tracking-wide text-[var(--t-muted)]">
-                      Added ({state.platforms.length})
+                      Added ({state.projects.length})
                     </div>
                     <div className="max-h-[150px] overflow-y-auto divide-y divide-[var(--t-divider)] rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)]">
-                      {state.platforms.map((p) => {
-                        const c = PLATFORM_COLORS[p.color] ?? PLATFORM_COLORS.lavender;
+                      {state.projects.map((p) => {
+                        const c = PROJECT_COLORS[p.color] ?? PROJECT_COLORS.lavender;
                         return (
                           <div
                             key={p.id}
@@ -419,14 +420,14 @@ export function SetupWizard() {
                                 {p.name}
                               </span>
                               <span className="text-[11px] text-[var(--t-muted)] truncate tabular-nums">
-                                {p.sector} · ${p.defaultRate}/{p.billingType === "hourly" ? "hr" : p.billingType}
+                                {p.platform} · {p.sector} · ${p.defaultRate}/{p.billingType === "hourly" ? "hr" : p.billingType}
                               </span>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setEditingPlatform(p);
+                                  setEditingProject(p);
                                   setModalOpen(true);
                                 }}
                                 aria-label={`Edit ${p.name}`}
@@ -436,7 +437,7 @@ export function SetupWizard() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => deletePlatform(p.id)}
+                                onClick={() => deleteProject(p.id)}
                                 aria-label={`Remove ${p.name}`}
                                 className="h-7 w-7 rounded-full hover:bg-[var(--t-danger-bg)] flex items-center justify-center text-[var(--t-muted)] hover:text-[var(--t-danger)] cursor-pointer"
                               >
@@ -465,7 +466,7 @@ export function SetupWizard() {
                   onClick={() => setStep(4)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs font-bold text-[var(--t-primary-ink)] tabular-nums cursor-pointer"
                 >
-                  Continue{state.platforms.length > 0 ? ` (${state.platforms.length})` : ""}
+                  Continue{state.projects.length > 0 ? ` (${state.projects.length})` : ""}
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -482,7 +483,7 @@ export function SetupWizard() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 {/* Obsidian Lime */}
                 <button
                   type="button"
@@ -566,6 +567,48 @@ export function SetupWizard() {
                     )}
                   </div>
                 </button>
+
+                {/* Dark Mode */}
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ theme: "dark" })}
+                  className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex flex-col gap-3 ${
+                    state.settings.theme === "dark"
+                      ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)] ring-2 ring-[var(--t-primary)]/20"
+                      : "border-[var(--t-border)] bg-[var(--t-surface)] hover:border-[var(--t-border-hover)]"
+                  }`}
+                >
+                  <div className="rounded-xl bg-[#141418] border border-[#2C2C35] p-2.5 flex gap-2 h-[88px] overflow-hidden">
+                    <div className="w-8 rounded-lg bg-[#0E0E11] flex flex-col justify-between p-1.5">
+                      <span className="h-2 w-2 rounded-full bg-[#D4F35E]" />
+                      <span className="h-4 rounded bg-[#D4F35E]" />
+                    </div>
+                    <div className="flex-1 flex flex-col gap-1.5">
+                      <div className="flex-1 rounded-lg bg-[#1C1C22] border border-[#2C2C35] p-1.5 flex items-center gap-1">
+                        <span className="h-5 w-5 rounded-full bg-[#B8B3F7]" />
+                        <span className="h-4 w-4 rounded-full bg-[#32323D]" />
+                        <span className="h-3.5 w-3.5 rounded-full bg-[#D4F35E]" />
+                      </div>
+                      <div className="h-6 rounded-lg bg-[#111115] border border-[#2C2C35] px-2 flex items-center gap-1">
+                        <span className="h-2 w-6 rounded-full bg-[#D4F35E]" />
+                        <span className="h-2 w-4 rounded-full bg-[#B8B3F7]" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between px-0.5">
+                    <div>
+                      <div className="text-sm font-bold text-[var(--t-ink)]">Dark Mode</div>
+                      <div className="text-[11px] font-medium text-[var(--t-muted)]">
+                        Full dark · Lime accent
+                      </div>
+                    </div>
+                    {state.settings.theme === "dark" && (
+                      <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center">
+                        <Check className="h-3 w-3" />
+                      </span>
+                    )}
+                  </div>
+                </button>
               </div>
 
               <div className="flex items-center justify-between gap-2 pt-1">
@@ -591,13 +634,13 @@ export function SetupWizard() {
         </div>
       </div>
 
-      <PlatformModal
+      <ProjectModal
         open={modalOpen}
         onClose={() => {
           setModalOpen(false);
-          setEditingPlatform(null);
+          setEditingProject(null);
         }}
-        editingPlatform={editingPlatform}
+        editingProject={editingProject}
       />
     </div>
   );

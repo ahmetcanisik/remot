@@ -1,11 +1,45 @@
-import type { AppState, AppTheme, UserAccount } from "../types";
+import type { AppState, AppTheme, ChatSession, UserAccount } from "../types";
 
 export const LEGACY_STATE_KEY = "remot_state_v1";
 export const SEEN_BADGES_LEGACY_KEY = "remot_seen_badges_v1";
 export const LOCAL_AI_KEY_PREFIX = "remot_ai_key_v1_";
+export const CHAT_HISTORY_PREFIX = "remot_chats_v1_acc_";
 export const LAST_THEME_KEY = "remot_last_theme_v1";
 export const LOCK_KEY_PREFIX = "remot_locked_v1_";
 export const LOCAL_DEV_SESSION_KEY = "remot_local_dev_admin_session";
+
+export function getChatHistoryStorageKey(accountId: string): string {
+  return `${CHAT_HISTORY_PREFIX}${accountId}`;
+}
+
+export function loadChatSessions(accountId: string): ChatSession[] {
+  if (!accountId) return [];
+  try {
+    const raw = localStorage.getItem(getChatHistoryStorageKey(accountId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is ChatSession =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as ChatSession).id === "string" &&
+        typeof (item as ChatSession).title === "string" &&
+        Array.isArray((item as ChatSession).messages)
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveChatSessions(accountId: string, sessions: ChatSession[]): void {
+  if (!accountId) return;
+  try {
+    localStorage.setItem(getChatHistoryStorageKey(accountId), JSON.stringify(sessions));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export function getWorkspaceStorageKey(accountId: string): string {
   return `${LEGACY_STATE_KEY}_acc_${accountId}`;
@@ -129,6 +163,7 @@ export function deleteAccountWorkspace(accountId: string): void {
     localStorage.removeItem(getWorkspaceStorageKey(accountId));
     localStorage.removeItem(getSeenBadgesStorageKey(accountId));
     localStorage.removeItem(getLocalAiKeyStorageKey(accountId));
+    localStorage.removeItem(getChatHistoryStorageKey(accountId));
     localStorage.removeItem(getLockStorageKey(accountId));
   } catch {
     // ignore storage errors
@@ -175,8 +210,13 @@ function readWorkspaceRaw(key: string): Partial<AppState> | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
+    const parsed = JSON.parse(raw) as Partial<AppState> & { platforms?: unknown };
+    if (
+      parsed &&
+      (Array.isArray(parsed.projects) || Array.isArray(parsed.platforms)) &&
+      Array.isArray(parsed.entries) &&
+      parsed.settings
+    ) {
       return parsed;
     }
     return null;
@@ -188,9 +228,10 @@ function readWorkspaceRaw(key: string): Partial<AppState> | null {
 export function loadLastTheme(): AppTheme {
   try {
     const stored = localStorage.getItem(LAST_THEME_KEY);
-    if (stored === "nordic" || stored === "obsidian") return stored;
+    if (stored === "nordic" || stored === "obsidian" || stored === "dark") return stored;
     const legacy = readWorkspaceRaw(LEGACY_STATE_KEY);
-    if (legacy?.settings?.theme === "nordic") return "nordic";
+    const legacyTheme = legacy?.settings?.theme;
+    if (legacyTheme === "nordic" || legacyTheme === "dark") return legacyTheme;
   } catch {
     // ignore
   }

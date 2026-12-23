@@ -1,39 +1,43 @@
 import { useState } from "react";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
-import { PLATFORM_COLORS, type Platform, type Sector } from "../types";
+import { PROJECT_COLORS, type Project, type Sector } from "../types";
 import { useApp } from "../store/AppContext";
-import { PLATFORM_PRESETS } from "../data/seed";
+import { PROJECT_PRESETS } from "../data/seed";
 import { formatCurrency } from "../lib/analytics";
-import { PlatformModal } from "../components/modals/PlatformModal";
+import { ProjectModal } from "../components/modals/ProjectModal";
 
-interface PlatformsPageProps {
+interface ProjectsPageProps {
   searchQuery: string;
   onOpenExternal: (url: string) => void;
 }
 
-export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProps) {
-  const { state, addPlatform, deletePlatform } = useApp();
+export function ProjectsPage({ searchQuery, onOpenExternal }: ProjectsPageProps) {
+  const { state, addProject, deleteProject } = useApp();
   const [selectedSector, setSelectedSector] = useState<string>("All");
   const [modalOpen, setModalOpen] = useState(false);
-  const [editing, setEditing] = useState<Platform | null>(null);
+  const [editing, setEditing] = useState<Project | null>(null);
 
-  const sectors = ["All", ...Array.from(new Set(state.platforms.map((p) => p.sector)))];
+  const sectors = ["All", ...Array.from(new Set(state.projects.map((p) => p.sector)))];
 
-  const filtered = state.platforms.filter((p) => {
+  const filtered = state.projects.filter((p) => {
     const matchSector = selectedSector === "All" || p.sector === selectedSector;
     const q = searchQuery.trim().toLowerCase();
-    const matchQuery = !q || p.name.toLowerCase().includes(q) || p.sector.toLowerCase().includes(q);
+    const matchQuery =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.platform.toLowerCase().includes(q) ||
+      p.sector.toLowerCase().includes(q);
     return matchSector && matchQuery;
   });
 
-  const existingNames = new Set(state.platforms.map((p) => p.name.toLowerCase()));
-  const quickPresets = PLATFORM_PRESETS.filter((p) => !existingNames.has(p.name.toLowerCase())).slice(
+  const existingNames = new Set(state.projects.map((p) => p.name.toLowerCase()));
+  const quickPresets = PROJECT_PRESETS.filter((p) => !existingNames.has(p.name.toLowerCase())).slice(
     0,
     6
   );
 
-  const statsForPlatform = (id: string) => {
-    const list = state.entries.filter((e) => e.platformId === id);
+  const statsForProject = (id: string) => {
+    const list = state.entries.filter((e) => e.projectId === id);
     const net = list.reduce((s, e) => s + e.netAmount, 0);
     const hours = list.reduce((s, e) => s + e.hours, 0);
     const effective = hours > 0 ? net / hours : 0;
@@ -45,10 +49,10 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[var(--t-ink)] leading-tight">
-            Platforms
+            Projects
           </h1>
           <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
-            Manage remote income sources and sectors.
+            Manage remote projects, platforms, and sectors.
           </p>
         </div>
 
@@ -60,7 +64,7 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
           className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-primary-ink)] cursor-pointer"
         >
           <Plus className="h-4 w-4" />
-          Add Platform
+          Add Project
         </button>
       </div>
 
@@ -74,8 +78,9 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
             <button
               key={preset.name}
               onClick={() =>
-                addPlatform({
+                addProject({
                   name: preset.name,
+                  platform: preset.platform,
                   sector: preset.sector as Sector,
                   billingType: preset.billingType,
                   defaultRate: preset.defaultRate,
@@ -115,16 +120,16 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
       {/* Grid */}
       {filtered.length === 0 ? (
         <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-10 text-center">
-          <p className="text-sm font-semibold text-[var(--t-ink)]">No platforms found</p>
+          <p className="text-sm font-semibold text-[var(--t-ink)]">No projects found</p>
           <p className="text-xs text-[var(--t-muted)] mt-1">
-            Add a preset or create a custom platform.
+            Add a preset or create a custom project.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((p) => {
-            const st = statsForPlatform(p.id);
-            const color = PLATFORM_COLORS[p.color] ?? PLATFORM_COLORS.lavender;
+            const st = statsForProject(p.id);
+            const color = PROJECT_COLORS[p.color] ?? PROJECT_COLORS.lavender;
             return (
               <div
                 key={p.id}
@@ -146,8 +151,8 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
                         <h3 className="text-[15px] font-bold text-[var(--t-ink)] truncate">
                           {p.name}
                         </h3>
-                        <span className="text-[11px] font-medium text-[var(--t-muted)]">
-                          {p.sector}
+                        <span className="text-[11px] font-medium text-[var(--t-muted)] truncate block">
+                          {p.platform ? `${p.platform} · ${p.sector}` : p.sector}
                         </span>
                       </div>
                     </div>
@@ -218,7 +223,7 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
                       <Pencil className="h-3.5 w-3.5" />
                     </button>
                     <button
-                      onClick={() => deletePlatform(p.id)}
+                      onClick={() => deleteProject(p.id)}
                       title="Delete"
                       className="h-8 w-8 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-danger-bg)] hover:text-[var(--t-danger)] flex items-center justify-center text-[var(--t-muted)] cursor-pointer"
                     >
@@ -232,10 +237,10 @@ export function PlatformsPage({ searchQuery, onOpenExternal }: PlatformsPageProp
         </div>
       )}
 
-      <PlatformModal
+      <ProjectModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        editingPlatform={editing}
+        editingProject={editing}
       />
     </div>
   );

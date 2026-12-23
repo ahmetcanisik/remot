@@ -8,10 +8,10 @@ export const VALID_AVATAR_COLORS = new Set([
 ]);
 
 export const VALID_CURRENCIES = new Set(["USD", "EUR", "GBP", "TRY"]);
-export const VALID_THEMES = new Set(["obsidian", "nordic"]);
+export const VALID_THEMES = new Set(["obsidian", "nordic", "dark"]);
 export const VALID_BILLING_TYPES = new Set(["hourly", "task", "project"]);
 export const VALID_PAYOUT_CYCLES = new Set(["weekly", "biweekly", "monthly", "per_task", "manual"]);
-export const VALID_PLATFORM_COLORS = new Set([
+export const VALID_PROJECT_COLORS = new Set([
   "lavender",
   "charcoal",
   "lime",
@@ -19,7 +19,7 @@ export const VALID_PLATFORM_COLORS = new Set([
   "indigo",
   "emerald",
 ]);
-export const VALID_PLATFORM_STATUS = new Set(["active", "paused"]);
+export const VALID_PROJECT_STATUS = new Set(["active", "paused"]);
 export const VALID_WORK_STATUS = new Set(["active", "review", "pending_payout", "paid"]);
 export const VALID_AI_PROVIDERS = new Set([
   "openai",

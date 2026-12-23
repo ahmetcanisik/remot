@@ -7,8 +7,6 @@ import {
   Eye,
   EyeOff,
   KeyRound,
-  Lock,
-  LogOut,
   MonitorSmartphone,
   RefreshCw,
   RotateCcw,
@@ -68,8 +66,6 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
   const { state, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
-    lockWorkspace,
-    signOut,
     updateProfile,
     changePassword,
     regenerateRecoveryCode,
@@ -178,25 +174,25 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
     } else if (dataFormat === "csv") {
       downloadTextFile(
         `remot-entries-${date}.csv`,
-        entriesToCsv(state.entries, state.platforms),
+        entriesToCsv(state.entries, state.projects),
         "text/csv;charset=utf-8"
       );
     } else if (dataFormat === "xml") {
       downloadTextFile(
         `remot-entries-${date}.xml`,
-        entriesToXml(state.entries, state.platforms, state.settings.currency),
+        entriesToXml(state.entries, state.projects, state.settings.currency),
         "application/xml;charset=utf-8"
       );
     } else if (dataFormat === "xlsx") {
       downloadBinaryFile(
         `remot-entries-${date}.xlsx`,
-        entriesToXlsxBytes(state.entries, state.platforms),
+        entriesToXlsxBytes(state.entries, state.projects),
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       );
     } else if (dataFormat === "pdf") {
       downloadBinaryFile(
         `remot-statement-${date}.pdf`,
-        entriesToPdfBytes(state.entries, state.platforms, state.settings.currency),
+        entriesToPdfBytes(state.entries, state.projects, state.settings.currency),
         "application/pdf"
       );
     }
@@ -378,24 +374,6 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={lockWorkspace}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-              >
-                <Lock className="h-3.5 w-3.5" />
-                Lock
-              </button>
-              <button
-                type="button"
-                onClick={() => signOut()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-danger-bg)] hover:text-[var(--t-danger)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign Out
-              </button>
-            </div>
           </div>
 
           <form onSubmit={(e) => void handleSaveProfile(e)} className="flex flex-col gap-4">
@@ -421,7 +399,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                         onClick={() => void updateProfile({ avatarColor: key })}
                         aria-label={c.label}
                         className={`h-6 w-6 rounded-full flex items-center justify-center cursor-pointer ${
-                          active ? "ring-2 ring-offset-2 ring-[var(--t-primary)]" : ""
+                          active ? "ring-2 ring-offset-2 ring-offset-[var(--t-surface)] ring-[var(--t-primary)]" : ""
                         }`}
                         style={{ backgroundColor: c.hex, color: c.ink }}
                       >
@@ -763,73 +741,13 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               )}
             </div>
           )}
-
-          {/* Delete Account */}
-          <div className="rounded-2xl bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-bold text-[var(--t-danger)]">Delete Account</div>
-                <div className="text-[11px] text-[var(--t-muted)]">
-                  Removes this account and all synced data.
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setDelOpen((v) => !v);
-                  setDelError(null);
-                  setDelPw("");
-                  setDelConfirm("");
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-danger)]/30 hover:bg-[var(--t-danger-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                {delOpen ? "Cancel" : "Delete"}
-              </button>
-            </div>
-            {delOpen && (
-              <form onSubmit={(e) => void handleDeleteAccount(e)} className="flex flex-col sm:flex-row gap-2.5">
-                {currentUser.hasPassword ? (
-                  <input
-                    type="password"
-                    required
-                    value={delPw}
-                    onChange={(e) => setDelPw(e.target.value)}
-                    placeholder="Enter password to confirm"
-                    className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
-                  />
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    value={delConfirm}
-                    onChange={(e) => setDelConfirm(e.target.value)}
-                    placeholder="Type DELETE to confirm"
-                    className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
-                  />
-                )}
-                <button
-                  type="submit"
-                  disabled={delBusy}
-                  className="rounded-full bg-[var(--t-danger)] hover:opacity-90 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer"
-                >
-                  {delBusy ? "Deleting..." : "Confirm Delete"}
-                </button>
-              </form>
-            )}
-            {delError && (
-              <div className="rounded-xl bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)]">
-                {delError}
-              </div>
-            )}
-          </div>
         </div>
       )}
 
       {/* Themes */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Themes</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           {/* Obsidian Lime */}
           <button
             type="button"
@@ -842,9 +760,9 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
           >
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex -space-x-1.5 shrink-0">
-                <span className="h-6 w-6 rounded-full bg-[#18181B] border-2 border-white" />
-                <span className="h-6 w-6 rounded-full bg-[#D4F35E] border-2 border-white" />
-                <span className="h-6 w-6 rounded-full bg-[#B8B3F7] border-2 border-white" />
+                <span className="h-6 w-6 rounded-full bg-[#18181B] border-2 border-[var(--t-surface)]" />
+                <span className="h-6 w-6 rounded-full bg-[#D4F35E] border-2 border-[var(--t-surface)]" />
+                <span className="h-6 w-6 rounded-full bg-[#B8B3F7] border-2 border-[var(--t-surface)]" />
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[var(--t-ink)]">Obsidian Lime</div>
@@ -873,8 +791,8 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex -space-x-1.5 shrink-0">
                 <span className="h-6 w-6 rounded-full bg-[#F6F8FA] border-2 border-[#E4E9EE]" />
-                <span className="h-6 w-6 rounded-full bg-[#2F6FED] border-2 border-white" />
-                <span className="h-6 w-6 rounded-full bg-[#2E7D61] border-2 border-white" />
+                <span className="h-6 w-6 rounded-full bg-[#2F6FED] border-2 border-[var(--t-surface)]" />
+                <span className="h-6 w-6 rounded-full bg-[#2E7D61] border-2 border-[var(--t-surface)]" />
               </div>
               <div className="min-w-0">
                 <div className="text-sm font-bold text-[var(--t-ink)]">Nordic Calm</div>
@@ -884,6 +802,36 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               </div>
             </div>
             {state.settings.theme === "nordic" && (
+              <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center shrink-0">
+                <Check className="h-3 w-3" />
+              </span>
+            )}
+          </button>
+
+          {/* Dark Mode */}
+          <button
+            type="button"
+            onClick={() => updateSettings({ theme: "dark" })}
+            className={`rounded-2xl border p-4 text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+              state.settings.theme === "dark"
+                ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)] ring-2 ring-[var(--t-primary)]/15"
+                : "border-[var(--t-border)] bg-[var(--t-surface-subtle)] hover:border-[var(--t-border-hover)]"
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex -space-x-1.5 shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#0E0E11] border-2 border-[#2C2C35]" />
+                <span className="h-6 w-6 rounded-full bg-[#1C1C22] border-2 border-[#2C2C35]" />
+                <span className="h-6 w-6 rounded-full bg-[#D4F35E] border-2 border-[var(--t-surface)]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[var(--t-ink)]">Dark Mode</div>
+                <div className="text-[11px] font-medium text-[var(--t-muted)]">
+                  Full dark · Lime accent
+                </div>
+              </div>
+            </div>
+            {state.settings.theme === "dark" && (
               <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center shrink-0">
                 <Check className="h-3 w-3" />
               </span>
@@ -1169,6 +1117,68 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
           Terms of Service
         </a>
       </div>
+
+      {/* Delete Account */}
+      {currentUser && (
+        <div className="rounded-[24px] bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-6 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <div className="text-[15px] font-bold text-[var(--t-danger)]">Delete Account</div>
+              <div className="text-xs text-[var(--t-muted)] mt-0.5">
+                Removes this account and all synced data.
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDelOpen((v) => !v);
+                setDelError(null);
+                setDelPw("");
+                setDelConfirm("");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-danger)]/30 hover:bg-[var(--t-danger-bg)] px-4 py-2 text-xs font-semibold text-[var(--t-danger)] cursor-pointer shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {delOpen ? "Cancel" : "Delete"}
+            </button>
+          </div>
+          {delOpen && (
+            <form onSubmit={(e) => void handleDeleteAccount(e)} className="flex flex-col sm:flex-row gap-2.5">
+              {currentUser.hasPassword ? (
+                <input
+                  type="password"
+                  required
+                  value={delPw}
+                  onChange={(e) => setDelPw(e.target.value)}
+                  placeholder="Enter password to confirm"
+                  className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
+                />
+              ) : (
+                <input
+                  type="text"
+                  required
+                  value={delConfirm}
+                  onChange={(e) => setDelConfirm(e.target.value)}
+                  placeholder="Type DELETE to confirm"
+                  className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
+                />
+              )}
+              <button
+                type="submit"
+                disabled={delBusy}
+                className="rounded-full bg-[var(--t-danger)] hover:opacity-90 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+              >
+                {delBusy ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </form>
+          )}
+          {delError && (
+            <div className="rounded-xl bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)]">
+              {delError}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

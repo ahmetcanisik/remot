@@ -3,12 +3,14 @@ import type { AppTheme } from "../../types";
 interface RemotLogoProps {
   theme: AppTheme;
   size?: number;
+  animated?: boolean;
 }
 
-export function RemotLogo({ theme, size = 30 }: RemotLogoProps) {
+export function RemotLogo({ theme, size = 30, animated = false }: RemotLogoProps) {
   const isNordic = theme === "nordic";
-  const bg = isNordic ? "#16212C" : "#242429";
-  const stroke = isNordic ? "#16212C" : "rgba(255,255,255,0.12)";
+  const isDark = theme === "dark";
+  const bg = isNordic ? "#16212C" : isDark ? "#202026" : "#242429";
+  const stroke = isNordic ? "#16212C" : isDark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.12)";
   const accent = isNordic ? "#2F6FED" : "#D4F35E";
 
   return (
@@ -27,8 +29,15 @@ export function RemotLogo({ theme, size = 30 }: RemotLogoProps) {
         strokeWidth="4"
         strokeLinecap="round"
         strokeLinejoin="round"
+        className={animated ? "remot-logo-path" : undefined}
       />
-      <circle cx="23.4" cy="23.2" r="3.1" fill={accent} />
+      <circle
+        cx="23.4"
+        cy="23.2"
+        r="3.1"
+        fill={accent}
+        className={animated ? "remot-logo-dot" : undefined}
+      />
     </svg>
   );
 }
