@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Copy, Download, Eye, EyeOff, KeyRound, UserCheck } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, Eye, EyeOff, KeyRound } from "lucide-react";
 import { AVATAR_COLORS, type AvatarColor } from "../types";
 import { useAuth } from "../store/AuthContext";
 import {
@@ -54,11 +54,9 @@ function StrengthMeter({ password }: { password: string }) {
 export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
   const {
     accounts,
-    legacyInfo,
     prefillEmail,
     signIn,
     signUp,
-    continueAsGuest,
     resetPasswordWithRecovery,
     clearPrefillEmail,
   } = useAuth();
@@ -71,9 +69,6 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
   const [recoveryCode, setRecoveryCode] = useState("");
   const [avatarColor, setAvatarColor] = useState<AvatarColor>("obsidian");
   const [remember, setRemember] = useState(true);
-  const [claimLegacyData, setClaimLegacyData] = useState(
-    legacyInfo.exists && !legacyInfo.claimed
-  );
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +77,6 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
   const theme = loadLastTheme();
-  const unclaimedLegacy = legacyInfo.exists && !legacyInfo.claimed;
 
   useEffect(() => {
     setMode(initialMode);
@@ -93,18 +87,6 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
       setEmail(prefillEmail);
     }
   }, [prefillEmail]);
-
-  useEffect(() => {
-    if (mode === "signup" && unclaimedLegacy) {
-      setClaimLegacyData(true);
-      if (!name && legacyInfo.name && legacyInfo.name !== "Remote Worker") {
-        setName(legacyInfo.name);
-      }
-      if (!email && legacyInfo.email && legacyInfo.email !== "me@remot.app") {
-        setEmail(legacyInfo.email);
-      }
-    }
-  }, [mode, unclaimedLegacy, legacyInfo.name, legacyInfo.email]);
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -151,7 +133,6 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
         password,
         avatarColor,
         remember,
-        claimLegacyData: unclaimedLegacy && claimLegacyData,
       });
       if (!res.ok) setError(res.error ?? "Could not create account.");
     } finally {
@@ -388,25 +369,6 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
           {/* SIGN UP */}
           {mode === "signup" && (
             <form onSubmit={(e) => void handleSignUp(e)} className="flex flex-col gap-3.5">
-              {unclaimedLegacy && (
-                <div className="rounded-2xl bg-[var(--t-accent-soft)] px-3.5 py-3 flex flex-col gap-2">
-                  <div className="text-xs font-bold text-[var(--t-accent-soft-ink)] tabular-nums">
-                    Existing workspace found: {legacyInfo.platformCount} platform
-                    {legacyInfo.platformCount === 1 ? "" : "s"} · {legacyInfo.entryCount} entr
-                    {legacyInfo.entryCount === 1 ? "y" : "ies"}
-                  </div>
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[var(--t-accent-soft-ink)] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={claimLegacyData}
-                      onChange={(e) => setClaimLegacyData(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded accent-[var(--t-primary)] cursor-pointer"
-                    />
-                    Import existing local data
-                  </label>
-                </div>
-              )}
-
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-semibold text-[var(--t-muted)]">Full Name</span>
                 <input
@@ -639,20 +601,6 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
                 </div>
               </form>
             ))}
-
-          {/* Footer: Guest Mode */}
-          {mode !== "recovery" && (
-            <div className="pt-2 border-t border-[var(--t-divider)]">
-              <button
-                type="button"
-                onClick={continueAsGuest}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[var(--t-surface-subtle)] hover:bg-[var(--t-surface-hover)] border border-[var(--t-border)] py-2.5 text-xs font-bold text-[var(--t-ink)] transition-colors cursor-pointer"
-              >
-                <UserCheck className="h-3.5 w-3.5" />
-                {unclaimedLegacy ? "Continue as Guest (existing data)" : "Continue as Guest"}
-              </button>
-            </div>
-          )}
         </div>
       </div>
     </div>

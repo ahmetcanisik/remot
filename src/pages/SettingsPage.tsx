@@ -15,7 +15,6 @@ import {
   Sparkles,
   Trash2,
   Upload,
-  UserPlus,
 } from "lucide-react";
 import { AVATAR_COLORS, type AiProviderId, type AvatarColor, type CurrencyCode } from "../types";
 import { useApp } from "../store/AppContext";
@@ -55,14 +54,12 @@ const AVATAR_COLOR_KEYS: AvatarColor[] = [
 
 interface SettingsPageProps {
   onOpenImport: (file?: File) => void;
-  onOpenUpgradeModal: () => void;
 }
 
-export function SettingsPage({ onOpenImport, onOpenUpgradeModal }: SettingsPageProps) {
+export function SettingsPage({ onOpenImport }: SettingsPageProps) {
   const { state, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
-    isGuest,
     lockWorkspace,
     signOut,
     updateProfile,
@@ -324,17 +321,10 @@ export function SettingsPage({ onOpenImport, onOpenUpgradeModal }: SettingsPageP
       </div>
 
       {/* Account */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+      {currentUser && (
+        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Account</h2>
-            {isGuest && (
-              <span className="rounded-full bg-[var(--t-passive-bg)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--t-passive)]">
-                Guest Mode
-              </span>
-            )}
-          </div>
-          {currentUser ? (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -353,29 +343,8 @@ export function SettingsPage({ onOpenImport, onOpenUpgradeModal }: SettingsPageP
                 Sign Out
               </button>
             </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => signOut()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={onOpenUpgradeModal}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-4 py-1.5 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
-              >
-                <UserPlus className="h-3.5 w-3.5" />
-                Create Account
-              </button>
-            </div>
-          )}
-        </div>
+          </div>
 
-        {currentUser ? (
           <form onSubmit={handleSaveProfile} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-4">
               <div
@@ -452,29 +421,8 @@ export function SettingsPage({ onOpenImport, onOpenUpgradeModal }: SettingsPageP
               </button>
             </div>
           </form>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
-              <input
-                type="text"
-                value={state.settings.name}
-                onChange={(e) => updateSettings({ name: e.target.value })}
-                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-              />
-            </label>
-            <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[var(--t-muted)]">Email</span>
-              <input
-                type="email"
-                value={state.settings.email}
-                onChange={(e) => updateSettings({ email: e.target.value })}
-                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-              />
-            </label>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Goals & Currency */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">

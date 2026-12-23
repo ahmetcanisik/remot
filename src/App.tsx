@@ -20,7 +20,6 @@ import { LockScreen } from "./pages/LockScreen";
 import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
-import { CreateAccountModal } from "./components/modals/CreateAccountModal";
 import { SetupWizard } from "./components/setup/SetupWizard";
 
 function RemotApp() {
@@ -31,7 +30,6 @@ function RemotApp() {
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
-  const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
 
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatLoading, setChatLoading] = useState(false);
@@ -96,7 +94,6 @@ function RemotApp() {
         onSelectTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        onOpenUpgradeModal={() => setUpgradeModalOpen(true)}
         update={{
           availableVersion:
             updater.platform !== "web" &&
@@ -162,12 +159,7 @@ function RemotApp() {
         {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
         {activeTab === "timer" && <TimerPage />}
         {activeTab === "analytics" && <AnalyticsPage />}
-        {activeTab === "settings" && (
-          <SettingsPage
-            onOpenImport={openImport}
-            onOpenUpgradeModal={() => setUpgradeModalOpen(true)}
-          />
-        )}
+        {activeTab === "settings" && <SettingsPage onOpenImport={openImport} />}
       </AppShell>
 
       <QuickLogModal
@@ -187,11 +179,6 @@ function RemotApp() {
           setImportInitialFile(null);
         }}
         onOpenSettings={() => setActiveTab("settings")}
-      />
-
-      <CreateAccountModal
-        open={upgradeModalOpen}
-        onClose={() => setUpgradeModalOpen(false)}
       />
     </>
   );
@@ -217,11 +204,11 @@ function AppGate() {
     }
   }, [session, authInitialMode]);
 
-  if (!session) {
+  if (!session || !currentUser) {
     return <AuthPage initialMode={authInitialMode} />;
   }
 
-  if (pendingRecoveryCode && currentUser) {
+  if (pendingRecoveryCode) {
     return (
       <RecoveryCodeCard
         code={pendingRecoveryCode}
@@ -231,7 +218,7 @@ function AppGate() {
     );
   }
 
-  if (isLocked && currentUser) {
+  if (isLocked) {
     return (
       <LockScreen
         onForgotPassword={() => {
@@ -242,16 +229,11 @@ function AppGate() {
     );
   }
 
-  const workspaceKey = currentUser ? currentUser.id : "guest";
-  const storageKey = getWorkspaceStorageKey(currentUser?.id ?? null);
-
   return (
     <AppProvider
-      key={workspaceKey}
-      storageKey={storageKey}
-      accountProfile={
-        currentUser ? { name: currentUser.name, email: currentUser.email } : null
-      }
+      key={currentUser.id}
+      storageKey={getWorkspaceStorageKey(currentUser.id)}
+      accountProfile={{ name: currentUser.name, email: currentUser.email }}
     >
       <RemotApp />
     </AppProvider>

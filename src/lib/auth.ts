@@ -3,7 +3,6 @@ import type {
   AppState,
   AppTheme,
   AuthSession,
-  LegacyWorkspaceInfo,
   PasswordAlgo,
   UserAccount,
 } from "../types";
@@ -20,12 +19,12 @@ const PBKDF2_ITERATIONS = 120_000;
 const FALLBACK_ROUNDS = 10_000;
 const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-export function getWorkspaceStorageKey(accountId: string | null): string {
-  return accountId ? `${LEGACY_STATE_KEY}_acc_${accountId}` : LEGACY_STATE_KEY;
+export function getWorkspaceStorageKey(accountId: string): string {
+  return `${LEGACY_STATE_KEY}_acc_${accountId}`;
 }
 
-export function getSeenBadgesStorageKey(accountId: string | null): string {
-  return accountId ? `${SEEN_BADGES_LEGACY_KEY}_acc_${accountId}` : SEEN_BADGES_LEGACY_KEY;
+export function getSeenBadgesStorageKey(accountId: string): string {
+  return `${SEEN_BADGES_LEGACY_KEY}_acc_${accountId}`;
 }
 
 export function normalizeEmail(email: string): string {
@@ -353,7 +352,6 @@ export function loadAccountRegistry(): AccountRegistry {
     return {
       version: 1,
       accounts,
-      legacyClaimedBy: typeof parsed.legacyClaimedBy === "string" ? parsed.legacyClaimedBy : undefined,
     };
   } catch {
     return { version: 1, accounts: [] };
@@ -371,23 +369,14 @@ export function saveAccountRegistry(registry: AccountRegistry): void {
 function parseSession(raw: string | null, registry: AccountRegistry): AuthSession | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    const parsed = JSON.parse(raw) as Partial<AuthSession> & { isGuest?: boolean };
     if (!parsed || typeof parsed !== "object") return null;
-    if (parsed.isGuest) {
-      return {
-        accountId: null,
-        isGuest: true,
-        locked: false,
-        remember: true,
-        createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : new Date().toISOString(),
-      };
-    }
+    if (parsed.isGuest) return null;
     if (typeof parsed.accountId === "string") {
       const exists = registry.accounts.some((a) => a.id === parsed.accountId);
       if (!exists) return null;
       return {
         accountId: parsed.accountId,
-        isGuest: false,
         locked: Boolean(parsed.locked),
         remember: Boolean(parsed.remember),
         createdAt: typeof parsed.createdAt === "string" ? parsed.createdAt : new Date().toISOString(),
@@ -417,7 +406,7 @@ export function saveActiveSession(session: AuthSession | null): void {
       return;
     }
     const serialized = JSON.stringify(session);
-    if (session.remember || session.isGuest) {
+    if (session.remember) {
       localStorage.setItem(SESSION_LOCAL_KEY, serialized);
       sessionStorage.removeItem(SESSION_TEMP_KEY);
     } else {
@@ -445,65 +434,6 @@ function readWorkspaceRaw(key: string): Partial<AppState> | null {
     return null;
   } catch {
     return null;
-  }
-}
-
-export function inspectLegacyWorkspace(registry: AccountRegistry): LegacyWorkspaceInfo {
-  const parsed = readWorkspaceRaw(LEGACY_STATE_KEY);
-  const claimed = Boolean(
-    registry.legacyClaimedBy &&
-      registry.accounts.some((a) => a.id === registry.legacyClaimedBy)
-  );
-  if (!parsed) {
-    return {
-      exists: false,
-      claimed,
-      platformCount: 0,
-      entryCount: 0,
-      name: "",
-      email: "",
-      setupCompleted: false,
-    };
-  }
-  const platformCount = Array.isArray(parsed.platforms) ? parsed.platforms.length : 0;
-  const entryCount = Array.isArray(parsed.entries) ? parsed.entries.length : 0;
-  const setupCompleted = Boolean(parsed.setupCompleted);
-  const exists = platformCount > 0 || entryCount > 0 || setupCompleted;
-  return {
-    exists,
-    claimed,
-    platformCount,
-    entryCount,
-    name: typeof parsed.settings?.name === "string" ? parsed.settings.name : "",
-    email: typeof parsed.settings?.email === "string" ? parsed.settings.email : "",
-    setupCompleted,
-  };
-}
-
-export function copyWorkspaceState(
-  fromKey: string,
-  toKey: string,
-  profileOverrides?: { name: string; email: string }
-): boolean {
-  const parsed = readWorkspaceRaw(fromKey);
-  if (!parsed) return false;
-  try {
-    const base = createEmptyState();
-    const next: AppState = {
-      platforms: parsed.platforms ?? [],
-      entries: parsed.entries ?? [],
-      timer: parsed.timer ?? null,
-      settings: {
-        ...base.settings,
-        ...(parsed.settings ?? {}),
-        ...(profileOverrides ? { name: profileOverrides.name, email: profileOverrides.email } : {}),
-      },
-      setupCompleted: Boolean(parsed.setupCompleted),
-    };
-    localStorage.setItem(toKey, JSON.stringify(next));
-    return true;
-  } catch {
-    return false;
   }
 }
 

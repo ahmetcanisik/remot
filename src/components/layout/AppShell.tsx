@@ -43,7 +43,6 @@ interface AppShellProps {
   onSearchChange: (q: string) => void;
   children: React.ReactNode;
   update?: UpdateBannerProps;
-  onOpenUpgradeModal?: () => void;
 }
 
 const SIDEBAR_COLLAPSED_KEY = "remot_sidebar_collapsed";
@@ -77,11 +76,10 @@ export function AppShell({
   onSearchChange,
   children,
   update,
-  onOpenUpgradeModal,
 }: AppShellProps) {
   const { state, stopAndSaveTimer } = useApp();
-  const { accounts, currentUser, isGuest, lockWorkspace, signOut } = useAuth();
-  const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? null);
+  const { accounts, currentUser, lockWorkspace, signOut } = useAuth();
+  const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? "default");
   const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
   const [bellOpen, setBellOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -231,126 +229,92 @@ export function AppShell({
             {initials}
           </div>
           <div className="min-w-0 flex-1 leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[var(--t-ink)] truncate">
-                {displayName}
-              </span>
-              {isGuest && (
-                <span className="rounded-full bg-[var(--t-passive-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--t-passive)] shrink-0">
-                  Guest
-                </span>
-              )}
+            <div className="text-xs font-bold text-[var(--t-ink)] truncate">
+              {displayName}
             </div>
             <div className="text-[11px] text-[var(--t-muted)] truncate">{displayEmail}</div>
           </div>
         </div>
 
-        {isGuest ? (
-          <div className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                onOpenUpgradeModal?.();
-              }}
-              className="flex items-center gap-2.5 rounded-xl bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-3 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              Create Account
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                signOut();
-              }}
-              className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign In
-            </button>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                handleSelectTab("settings");
-              }}
-              className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-            >
-              <Settings className="h-3.5 w-3.5 text-[var(--t-muted)]" />
-              Account Settings
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                lockWorkspace();
-              }}
-              className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-            >
-              <Lock className="h-3.5 w-3.5 text-[var(--t-muted)]" />
-              Lock Workspace
-            </button>
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              handleSelectTab("settings");
+            }}
+            className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            <Settings className="h-3.5 w-3.5 text-[var(--t-muted)]" />
+            Account Settings
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              lockWorkspace();
+            }}
+            className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            <Lock className="h-3.5 w-3.5 text-[var(--t-muted)]" />
+            Lock Workspace
+          </button>
 
-            {otherAccounts.length > 0 && (
-              <div className="border-t border-[var(--t-divider)] pt-1.5 mt-1 flex flex-col gap-1">
-                <div className="px-3 text-[10px] font-bold uppercase tracking-wide text-[var(--t-muted)]">
-                  Switch Account
-                </div>
-                {otherAccounts.slice(0, 3).map((acc) => {
-                  const c = AVATAR_COLORS[acc.avatarColor] ?? AVATAR_COLORS.obsidian;
-                  return (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => {
-                        setAccountMenuOpen(false);
-                        signOut(acc.email);
-                      }}
-                      className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-2.5 py-1.5 text-left cursor-pointer"
-                    >
-                      <span
-                        className="h-6 w-6 rounded-full flex items-center justify-center text-[9px] font-extrabold shrink-0"
-                        style={{ backgroundColor: c.hex, color: c.ink }}
-                      >
-                        {getInitials(acc.name)}
-                      </span>
-                      <span className="text-xs font-semibold text-[var(--t-ink)] truncate">
-                        {acc.name}
-                      </span>
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAccountMenuOpen(false);
-                    signOut();
-                  }}
-                  className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-1.5 text-[11px] font-semibold text-[var(--t-muted)] cursor-pointer"
-                >
-                  <UserPlus className="h-3 w-3" />
-                  Add Account
-                </button>
+          {otherAccounts.length > 0 && (
+            <div className="border-t border-[var(--t-divider)] pt-1.5 mt-1 flex flex-col gap-1">
+              <div className="px-3 text-[10px] font-bold uppercase tracking-wide text-[var(--t-muted)]">
+                Switch Account
               </div>
-            )}
+              {otherAccounts.slice(0, 3).map((acc) => {
+                const c = AVATAR_COLORS[acc.avatarColor] ?? AVATAR_COLORS.obsidian;
+                return (
+                  <button
+                    key={acc.id}
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      signOut(acc.email);
+                    }}
+                    className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-2.5 py-1.5 text-left cursor-pointer"
+                  >
+                    <span
+                      className="h-6 w-6 rounded-full flex items-center justify-center text-[9px] font-extrabold shrink-0"
+                      style={{ backgroundColor: c.hex, color: c.ink }}
+                    >
+                      {getInitials(acc.name)}
+                    </span>
+                    <span className="text-xs font-semibold text-[var(--t-ink)] truncate">
+                      {acc.name}
+                    </span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  signOut();
+                }}
+                className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-1.5 text-[11px] font-semibold text-[var(--t-muted)] cursor-pointer"
+              >
+                <UserPlus className="h-3 w-3" />
+                Add Account
+              </button>
+            </div>
+          )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                signOut();
-              }}
-              className="mt-1 border-t border-[var(--t-divider)] pt-2 flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
-            >
-              <LogOut className="h-3.5 w-3.5" />
-              Sign Out
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={() => {
+              setAccountMenuOpen(false);
+              signOut();
+            }}
+            className="mt-1 border-t border-[var(--t-divider)] pt-2 flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            Sign Out
+          </button>
+        </div>
       </div>
     </>
   );
@@ -641,11 +605,6 @@ export function AppShell({
               <div className="text-left leading-tight">
                 <div className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--t-ink)]">
                   {displayName}
-                  {isGuest && (
-                    <span className="rounded-full bg-[var(--t-passive-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--t-passive)]">
-                      Guest
-                    </span>
-                  )}
                   <ChevronDown className="h-3.5 w-3.5 text-[var(--t-muted)]" />
                 </div>
                 <div className="text-[11px] font-medium text-[var(--t-muted)]">

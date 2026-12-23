@@ -33,7 +33,7 @@ const STEPS = [
 
 export function SetupWizard() {
   const { state, addPlatform, deletePlatform, updateSettings, completeSetup } = useApp();
-  const { currentUser, isGuest, signOut } = useAuth();
+  const { currentUser, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const firstName = currentUser?.name?.trim().split(/\s+/)[0] || "";
   const [showKey, setShowKey] = useState(false);
@@ -134,7 +134,7 @@ export function SetupWizard() {
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-[var(--t-muted)] hover:text-[var(--t-ink)] hover:bg-[var(--t-surface)] cursor-pointer shrink-0"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{isGuest ? "Sign In" : "Sign Out"}</span>
+            <span className="hidden sm:inline">Sign Out</span>
           </button>
         </div>
 

@@ -3,23 +3,18 @@ import type {
   AccountRegistry,
   AuthSession,
   AvatarColor,
-  LegacyWorkspaceInfo,
   UserAccount,
 } from "../types";
 import {
   ACCOUNTS_STORAGE_KEY,
-  LEGACY_STATE_KEY,
   SESSION_LOCAL_KEY,
-  copyWorkspaceState,
   deleteAccountWorkspace,
   evaluatePasswordStrength,
   generateAccountId,
   generateRecoveryCode,
   generateSalt,
-  getWorkspaceStorageKey,
   hashSecret,
   initializeAccountWorkspace,
-  inspectLegacyWorkspace,
   loadAccountRegistry,
   loadActiveSession,
   normalizeEmail,
@@ -45,8 +40,6 @@ export interface SignUpInput {
   password: string;
   avatarColor?: AvatarColor;
   remember?: boolean;
-  claimLegacyData?: boolean;
-  upgradeFromGuest?: boolean;
 }
 
 export interface SignInInput {
@@ -71,15 +64,12 @@ interface AuthContextValue {
   accounts: UserAccount[];
   session: AuthSession | null;
   currentUser: UserAccount | null;
-  isGuest: boolean;
   isLocked: boolean;
   isAuthenticated: boolean;
-  legacyInfo: LegacyWorkspaceInfo;
   pendingRecoveryCode: string | null;
   prefillEmail: string;
   signUp: (input: SignUpInput) => Promise<AuthResult>;
   signIn: (input: SignInInput) => Promise<AuthResult>;
-  continueAsGuest: () => void;
   signOut: (nextPrefillEmail?: string) => void;
   lockWorkspace: () => void;
   unlockWorkspace: (password: string) => Promise<AuthResult>;
@@ -119,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const nextRegistry = loadAccountRegistry();
         setRegistry(nextRegistry);
         setSession((prev) => {
-          if (!prev || prev.isGuest || !prev.accountId) return prev;
+          if (!prev || !prev.accountId) return prev;
           return nextRegistry.accounts.some((a) => a.id === prev.accountId) ? prev : null;
         });
       } else if (event.key === SESSION_LOCAL_KEY) {
@@ -140,15 +130,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const currentUser = useMemo(() => {
-    if (!session || session.isGuest || !session.accountId) return null;
+    if (!session || !session.accountId) return null;
     return registry.accounts.find((a) => a.id === session.accountId) ?? null;
   }, [registry.accounts, session]);
 
-  const isGuest = Boolean(session?.isGuest);
-  const isLocked = Boolean(session && !session.isGuest && session.locked && currentUser);
+  const isLocked = Boolean(session && session.locked && currentUser);
   const isAuthenticated = Boolean(currentUser);
-
-  const legacyInfo = useMemo(() => inspectLegacyWorkspace(registry), [registry]);
 
   const signUp = useCallback(
     async (input: SignUpInput): Promise<AuthResult> => {
@@ -193,29 +180,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lastLoginAt: now,
       };
 
-      const shouldCopyLegacy = Boolean(input.claimLegacyData || input.upgradeFromGuest);
-      const copied = shouldCopyLegacy
-        ? copyWorkspaceState(LEGACY_STATE_KEY, getWorkspaceStorageKey(account.id), {
-            name: cleanName,
-            email: cleanEmail,
-          })
-        : false;
-
-      if (!copied) {
-        initializeAccountWorkspace(account.id, cleanName, cleanEmail);
-      }
+      initializeAccountWorkspace(account.id, cleanName, cleanEmail);
 
       const nextRegistry: AccountRegistry = {
         version: 1,
         accounts: [...registry.accounts, account],
-        legacyClaimedBy:
-          copied && !registry.legacyClaimedBy ? account.id : registry.legacyClaimedBy,
       };
 
       persistRegistry(nextRegistry);
       persistSession({
         accountId: account.id,
-        isGuest: false,
         locked: false,
         remember: input.remember ?? true,
         createdAt: now,
@@ -257,7 +231,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       persistRegistry(nextRegistry);
       persistSession({
         accountId: account.id,
-        isGuest: false,
         locked: false,
         remember: input.remember ?? true,
         createdAt: now,
@@ -269,18 +242,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [persistRegistry, persistSession, registry]
   );
 
-  const continueAsGuest = useCallback(() => {
-    persistSession({
-      accountId: null,
-      isGuest: true,
-      locked: false,
-      remember: true,
-      createdAt: new Date().toISOString(),
-    });
-    setPendingRecoveryCode(null);
-    setPrefillEmail("");
-  }, [persistSession]);
-
   const signOut = useCallback(
     (nextPrefillEmail?: string) => {
       persistSession(null);
@@ -291,7 +252,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const lockWorkspace = useCallback(() => {
-    if (!session || session.isGuest || !currentUser) return;
+    if (!session || !currentUser) return;
     persistSession({ ...session, locked: true });
   }, [currentUser, persistSession, session]);
 
@@ -537,8 +498,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const nextRegistry: AccountRegistry = {
         version: 1,
         accounts: registry.accounts.filter((a) => a.id !== currentUser.id),
-        legacyClaimedBy:
-          registry.legacyClaimedBy === currentUser.id ? undefined : registry.legacyClaimedBy,
       };
       persistRegistry(nextRegistry);
       persistSession(null);
@@ -556,15 +515,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     accounts,
     session,
     currentUser,
-    isGuest,
     isLocked,
     isAuthenticated,
-    legacyInfo,
     pendingRecoveryCode,
     prefillEmail,
     signUp,
     signIn,
-    continueAsGuest,
     signOut,
     lockWorkspace,
     unlockWorkspace,

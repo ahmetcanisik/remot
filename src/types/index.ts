@@ -175,8 +175,7 @@ export interface UserAccount {
 }
 
 export interface AuthSession {
-  accountId: string | null;
-  isGuest: boolean;
+  accountId: string;
   locked: boolean;
   remember: boolean;
   createdAt: string;
@@ -185,17 +184,6 @@ export interface AuthSession {
 export interface AccountRegistry {
   version: 1;
   accounts: UserAccount[];
-  legacyClaimedBy?: string;
-}
-
-export interface LegacyWorkspaceInfo {
-  exists: boolean;
-  claimed: boolean;
-  platformCount: number;
-  entryCount: number;
-  name: string;
-  email: string;
-  setupCompleted: boolean;
 }
 
 export const AVATAR_COLORS: Record<AvatarColor, { label: string; hex: string; ink: string }> = {
