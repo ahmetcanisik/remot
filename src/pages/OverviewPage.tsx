@@ -19,6 +19,10 @@ const TIMEFRAME_LABELS: Record<Timeframe, string> = {
 };
 
 interface OverviewPageProps {
+  chatMessageCount: number;
+  chatLoading: boolean;
+  onSubmitChat: (prompt: string) => void;
+  onOpenChat: () => void;
   onQuickLog: () => void;
   onOpenTimer: () => void;
   onOpenPlatforms: () => void;
@@ -27,6 +31,10 @@ interface OverviewPageProps {
 }
 
 export function OverviewPage({
+  chatMessageCount,
+  chatLoading,
+  onSubmitChat,
+  onOpenChat,
   onQuickLog,
   onOpenTimer,
   onOpenPlatforms,
@@ -52,8 +60,15 @@ export function OverviewPage({
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Top Full-Width AI Chat Bar */}
-      <AiChatBar onOpenImport={onOpenImport} onOpenSettings={onOpenSettings} />
+      {/* Fixed-Height Single-Row AI Launcher */}
+      <AiChatBar
+        messageCount={chatMessageCount}
+        loading={chatLoading}
+        onSubmitPrompt={onSubmitChat}
+        onOpenChat={onOpenChat}
+        onOpenImport={onOpenImport}
+        onOpenSettings={onOpenSettings}
+      />
 
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">

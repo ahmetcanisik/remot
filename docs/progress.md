@@ -24,6 +24,10 @@ Active development branch: `dev` | Production release branch: `main`.
 - Added dual theme system (`Obsidian Lime` & `Nordic Calm`) via semantic CSS variables in `src/index.css`, theme-aware charts and shell, and a **Themes** section in Settings.
 - Simplified web version card to display version info only (disabled update checks and install banners on `web` while preserving Desktop & Android updaters).
 - Hardened AI extraction & chat system prompts in `src/lib/ai.ts`, added reasoning-model (`gpt-5`/`o1`/`o3`/`o4`) compatibility + `json_object` mode, updated OpenRouter presets, and gated OpenRouter `file` PDF blocks to native-PDF models to avoid `$0.002/page` OCR parser surcharges on text-only models. Benchmark (`7/7` across all 4 models): `google/gemini-2.5-flash-lite` won overall (`1210 ms` avg, `$0.119 / 1,000 req` incl. native PDF).
+- Designed new minimalist `r.` squircle logo (`src/components/brand/RemotLogo.tsx`, `src-tauri/icons/app-icon.svg`, and `index.html` favicon).
+- Added dedicated `Chat` tab (`src/pages/ChatPage.tsx`) and converted Overview's top `AiChatBar` into a fixed-height single-row launcher to eliminate layout shifts.
+- Made desktop sidebar fixed (`md:h-screen`), collapsible to icon-only mode (`localStorage`-persisted), and updated sidebar badges to dismiss immediately when clicking their tab.
+- Streamlined Settings → **Data** to `Format` (`JSON`, `CSV`, `XML`, `XLSX`, `PDF`), `Export`, `Import`, and two-step `Reset` with pure-TS XML, XLSX, and PDF exporters in `src/lib/analytics.ts`.
 
 ### `v1.0.0` (Docs)
 - Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).

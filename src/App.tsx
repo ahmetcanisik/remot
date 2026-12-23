@@ -1,10 +1,12 @@
 import { useState } from "react";
-import type { NavTab, WorkEntry } from "./types";
+import type { ChatMessage, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
 import { openExternalUrl } from "./lib/updater";
+import { isAiConfigured, sendAiChat } from "./lib/ai";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
+import { ChatPage } from "./pages/ChatPage";
 import { PlatformsPage } from "./pages/PlatformsPage";
 import { TasksPage } from "./pages/TasksPage";
 import { PayoutsPage } from "./pages/PayoutsPage";
@@ -23,6 +25,11 @@ function RemotApp() {
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
+
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
+
   const updater = useUpdater();
 
   if (!state.setupCompleted) {
@@ -32,6 +39,47 @@ function RemotApp() {
   const openImport = (file?: File) => {
     setImportInitialFile(file ?? null);
     setImportModalOpen(true);
+  };
+
+  const handleSendChat = async (promptText: string, navigateToChat = false) => {
+    const clean = promptText.trim();
+    if (!clean) return;
+    if (navigateToChat) {
+      setActiveTab("chat");
+    }
+    if (chatLoading) return;
+
+    if (!isAiConfigured(state.settings.ai)) {
+      setChatError("Configure your AI provider and model in Settings first.");
+      return;
+    }
+
+    const userMsg: ChatMessage = {
+      id: `msg-u-${Date.now().toString(36)}`,
+      role: "user",
+      content: clean,
+      createdAt: new Date().toISOString(),
+    };
+    const prevMessages = chatMessages;
+    const nextMessages = [...prevMessages, userMsg];
+    setChatMessages(nextMessages);
+    setChatLoading(true);
+    setChatError(null);
+
+    try {
+      const reply = await sendAiChat(state.settings.ai, prevMessages, clean, state);
+      const assistantMsg: ChatMessage = {
+        id: `msg-a-${Date.now().toString(36)}`,
+        role: "assistant",
+        content: reply,
+        createdAt: new Date().toISOString(),
+      };
+      setChatMessages([...nextMessages, assistantMsg]);
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "AI request failed.");
+    } finally {
+      setChatLoading(false);
+    }
   };
 
   return (
@@ -55,12 +103,30 @@ function RemotApp() {
       >
         {activeTab === "overview" && (
           <OverviewPage
+            chatMessageCount={chatMessages.length}
+            chatLoading={chatLoading}
+            onSubmitChat={(prompt) => void handleSendChat(prompt, true)}
+            onOpenChat={() => setActiveTab("chat")}
             onQuickLog={() => {
               setEditingEntry(null);
               setLogModalOpen(true);
             }}
             onOpenTimer={() => setActiveTab("timer")}
             onOpenPlatforms={() => setActiveTab("platforms")}
+            onOpenImport={openImport}
+            onOpenSettings={() => setActiveTab("settings")}
+          />
+        )}
+        {activeTab === "chat" && (
+          <ChatPage
+            messages={chatMessages}
+            loading={chatLoading}
+            error={chatError}
+            onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
+            onClear={() => {
+              setChatMessages([]);
+              setChatError(null);
+            }}
             onOpenImport={openImport}
             onOpenSettings={() => setActiveTab("settings")}
           />
@@ -88,7 +154,7 @@ function RemotApp() {
         {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
         {activeTab === "timer" && <TimerPage />}
         {activeTab === "analytics" && <AnalyticsPage />}
-        {activeTab === "settings" && <SettingsPage />}
+        {activeTab === "settings" && <SettingsPage onOpenImport={openImport} />}
       </AppShell>
 
       <QuickLogModal

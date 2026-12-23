@@ -13,26 +13,14 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { PLATFORM_COLORS, type AiProviderId, type AppTheme, type Platform } from "../../types";
+import { PLATFORM_COLORS, type AiProviderId, type Platform } from "../../types";
 import { useApp } from "../../store/AppContext";
 import { PLATFORM_PRESETS, type PlatformPreset } from "../../data/seed";
 import { AI_PROVIDERS, getProviderMeta } from "../../lib/ai";
 import { PlatformModal } from "../modals/PlatformModal";
+import { RemotLogo } from "../brand/RemotLogo";
 
 const OTHER_MODEL = "__other__";
-
-function RemotMark({ theme }: { theme: AppTheme }) {
-  const accent = theme === "nordic" ? "#2F6FED" : "#D4F35E";
-  const ink = theme === "nordic" ? "#16212C" : "#18181B";
-  return (
-    <svg width="34" height="34" viewBox="0 0 28 28" fill="none" className="shrink-0">
-      <rect x="4" y="4" width="9" height="9" rx="4.5" fill={accent} />
-      <rect x="15" y="4" width="9" height="9" rx="3" fill={ink} />
-      <rect x="4" y="15" width="9" height="9" rx="3" fill={ink} fillOpacity="0.88" />
-      <rect x="15" y="15" width="9" height="9" rx="4.5" fill={accent} />
-    </svg>
-  );
-}
 
 const STEPS = [
   { id: 1, label: "Welcome" },
@@ -142,7 +130,7 @@ export function SetupWizard() {
           {step === 1 && (
             <>
               <div className="flex flex-col items-center text-center gap-3 pt-2">
-                <RemotMark theme={state.settings.theme} />
+                <RemotLogo theme={state.settings.theme} size={42} />
                 <div>
                   <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[var(--t-ink)] leading-tight">
                     Welcome to remot

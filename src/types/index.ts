@@ -65,6 +65,7 @@ export type Timeframe = "today" | "week" | "month" | "year" | "all";
 
 export type NavTab =
   | "overview"
+  | "chat"
   | "platforms"
   | "tasks"
   | "payouts"

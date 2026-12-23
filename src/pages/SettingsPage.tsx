@@ -8,24 +8,45 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
-  Trash2,
   Upload,
 } from "lucide-react";
 import type { AiProviderId, CurrencyCode } from "../types";
 import { useApp } from "../store/AppContext";
 import { useUpdater } from "../store/UpdaterContext";
-import { downloadTextFile, entriesToCsv } from "../lib/analytics";
+import {
+  downloadBinaryFile,
+  downloadTextFile,
+  entriesToCsv,
+  entriesToPdfBytes,
+  entriesToXlsxBytes,
+  entriesToXml,
+  type DataFormat,
+} from "../lib/analytics";
 import { openExternalUrl, RELEASES_URL } from "../lib/updater";
 import { AI_PROVIDERS, getProviderMeta, isAiConfigured } from "../lib/ai";
 
 const OTHER_MODEL = "__other__";
 
-export function SettingsPage() {
-  const { state, updateSettings, resetSetup, importJson, loadSampleData, clearAllData } = useApp();
+const FORMAT_ACCEPT: Record<DataFormat, string> = {
+  json: "application/json,.json",
+  csv: "text/csv,.csv",
+  xml: "application/xml,text/xml,.xml",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx",
+  pdf: "application/pdf,.pdf",
+};
+
+interface SettingsPageProps {
+  onOpenImport: (file?: File) => void;
+}
+
+export function SettingsPage({ onOpenImport }: SettingsPageProps) {
+  const { state, updateSettings, importJson, clearAllData } = useApp();
   const updater = useUpdater();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
+  const [dataFormat, setDataFormat] = useState<DataFormat>("json");
+  const [confirmReset, setConfirmReset] = useState(false);
 
   const ai = state.settings.ai;
   const providerMeta = getProviderMeta(ai.provider);
@@ -65,34 +86,73 @@ export function SettingsPage() {
     window.setTimeout(() => setNotice(null), 2600);
   };
 
-  const handleExportJson = () => {
-    downloadTextFile(
-      `remot-backup-${new Date().toISOString().slice(0, 10)}.json`,
-      JSON.stringify(state, null, 2),
-      "application/json"
-    );
-    flash("Backup exported.");
-  };
-
-  const handleExportCsv = () => {
-    downloadTextFile(
-      `remot-entries-${new Date().toISOString().slice(0, 10)}.csv`,
-      entriesToCsv(state.entries, state.platforms),
-      "text/csv;charset=utf-8"
-    );
-    flash("CSV exported.");
+  const handleExport = () => {
+    const date = new Date().toISOString().slice(0, 10);
+    if (dataFormat === "json") {
+      downloadTextFile(
+        `remot-backup-${date}.json`,
+        JSON.stringify(state, null, 2),
+        "application/json"
+      );
+    } else if (dataFormat === "csv") {
+      downloadTextFile(
+        `remot-entries-${date}.csv`,
+        entriesToCsv(state.entries, state.platforms),
+        "text/csv;charset=utf-8"
+      );
+    } else if (dataFormat === "xml") {
+      downloadTextFile(
+        `remot-entries-${date}.xml`,
+        entriesToXml(state.entries, state.platforms, state.settings.currency),
+        "application/xml;charset=utf-8"
+      );
+    } else if (dataFormat === "xlsx") {
+      downloadBinaryFile(
+        `remot-entries-${date}.xlsx`,
+        entriesToXlsxBytes(state.entries, state.platforms),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+    } else if (dataFormat === "pdf") {
+      downloadBinaryFile(
+        `remot-statement-${date}.pdf`,
+        entriesToPdfBytes(state.entries, state.platforms, state.settings.currency),
+        "application/pdf"
+      );
+    }
+    flash(`Exported ${dataFormat.toUpperCase()}.`);
   };
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const ok = importJson(String(reader.result ?? ""));
-      flash(ok ? "Backup imported." : "Invalid JSON file.");
-    };
-    reader.readAsText(file);
     e.target.value = "";
+    if (!file) return;
+
+    if (dataFormat === "json") {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const text = String(reader.result ?? "");
+        const ok = importJson(text);
+        if (ok) {
+          flash("Backup imported.");
+        } else {
+          onOpenImport(file);
+        }
+      };
+      reader.readAsText(file);
+      return;
+    }
+
+    onOpenImport(file);
+  };
+
+  const handleReset = () => {
+    if (!confirmReset) {
+      setConfirmReset(true);
+      window.setTimeout(() => setConfirmReset(false), 4000);
+      return;
+    }
+    setConfirmReset(false);
+    clearAllData();
   };
 
   return (
@@ -437,60 +497,55 @@ export function SettingsPage() {
       {/* Data Management */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Data</h2>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={dataFormat}
+            onChange={(e) => setDataFormat(e.target.value as DataFormat)}
+            aria-label="Data format"
+            className="rounded-full border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-4 py-2 text-xs font-bold uppercase text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)] cursor-pointer"
+          >
+            <option value="json">JSON</option>
+            <option value="csv">CSV</option>
+            <option value="xml">XML</option>
+            <option value="xlsx">XLSX</option>
+            <option value="pdf">PDF</option>
+          </select>
+
           <button
-            onClick={handleExportJson}
+            type="button"
+            onClick={handleExport}
             className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-4 py-2 text-xs font-semibold text-[var(--t-primary-ink)] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
-            Export JSON
+            Export
           </button>
+
           <button
+            type="button"
             onClick={() => fileRef.current?.click()}
             className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
-            Import JSON
+            Import
           </button>
+
           <button
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
-          </button>
-          <button
-            onClick={resetSetup}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Run Setup
-          </button>
-          <button
-            onClick={() => {
-              loadSampleData();
-              flash("Sample data loaded.");
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+            type="button"
+            onClick={handleReset}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+              confirmReset
+                ? "bg-[var(--t-danger)] text-white"
+                : "bg-[var(--t-danger-bg)] text-[var(--t-danger)] hover:opacity-90"
+            }`}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Load Demo Data
-          </button>
-          <button
-            onClick={() => {
-              clearAllData();
-              flash("All data cleared.");
-            }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-danger-bg)] hover:opacity-90 px-4 py-2 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear All
+            {confirmReset ? "Confirm Reset" : "Reset"}
           </button>
         </div>
         <input
           ref={fileRef}
           type="file"
-          accept="application/json"
+          accept={FORMAT_ACCEPT[dataFormat]}
           onChange={handleImport}
           className="hidden"
         />
