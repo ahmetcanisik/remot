@@ -23,6 +23,7 @@ Active development branch: `dev` | Production release branch: `main`.
 - Added pure-TS earnings file parser (`.csv`, `.xlsx`, `.xml`, `.json`, `.pdf`) and multi-provider AI client (`OpenAI`, `Anthropic`, `Google Gemini`, `OpenRouter`, `Ollama`, `Custom`) supporting both AI Earnings Import (with editable review table & atomic platform/entry import) and the top-of-screen AI Chat Bar on Overview.
 - Added dual theme system (`Obsidian Lime` & `Nordic Calm`) via semantic CSS variables in `src/index.css`, theme-aware charts and shell, and a **Themes** section in Settings.
 - Simplified web version card to display version info only (disabled update checks and install banners on `web` while preserving Desktop & Android updaters).
+- Hardened AI extraction & chat system prompts in `src/lib/ai.ts`, added reasoning-model (`gpt-5`/`o1`/`o3`/`o4`) compatibility + `json_object` mode, updated OpenRouter presets, and gated OpenRouter `file` PDF blocks to native-PDF models to avoid `$0.002/page` OCR parser surcharges on text-only models. Benchmark (`7/7` across all 4 models): `google/gemini-2.5-flash-lite` won overall (`1210 ms` avg, `$0.119 / 1,000 req` incl. native PDF).
 
 ### `v1.0.0` (Docs)
 - Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).

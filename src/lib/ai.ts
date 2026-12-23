@@ -43,7 +43,7 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     requiresApiKey: true,
     needsBaseUrl: false,
-    models: ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"],
+    models: ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro"],
   },
   {
     id: "openrouter",
@@ -51,7 +51,13 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     defaultBaseUrl: "https://openrouter.ai/api/v1",
     requiresApiKey: true,
     needsBaseUrl: false,
-    models: ["openai/gpt-4o-mini", "anthropic/claude-3.5-sonnet", "google/gemini-2.5-flash"],
+    models: [
+      "google/gemini-2.5-flash-lite",
+      "openai/gpt-5-nano",
+      "z-ai/glm-5.3-flash",
+      "deepseek/deepseek-v4.1-flash-1214",
+      "openrouter/free",
+    ],
   },
   {
     id: "ollama",
@@ -91,6 +97,16 @@ export function isAiConfigured(ai: AiSettings): boolean {
   return true;
 }
 
+export function isReasoningModel(model: string): boolean {
+  return /^(?:openai\/)?(?:gpt-5|o1|o3|o4)/i.test(model.trim());
+}
+
+export function supportsNativePdfOnOpenRouter(model: string): boolean {
+  return /^(?:google\/gemini|openai\/(?:gpt-|o[134])|anthropic\/claude|meta\/muse-ember)/i.test(
+    model.trim()
+  );
+}
+
 function resolveBaseUrl(ai: AiSettings): string {
   const raw = ai.baseUrl.trim() || getProviderMeta(ai.provider).defaultBaseUrl;
   return raw.replace(/\/+$/, "");
@@ -107,15 +123,13 @@ interface RequestOptions {
   messages: Array<{ role: "user" | "assistant"; content: string }>;
   pdf?: PdfAttachment;
   temperature?: number;
+  jsonMode?: boolean;
 }
 
 async function readErrorMessage(res: Response): Promise<string> {
   try {
     const data = await res.json();
-    const msg =
-      data?.error?.message ??
-      data?.error ??
-      data?.message;
+    const msg = data?.error?.message ?? data?.error ?? data?.message;
     if (typeof msg === "string" && msg.trim()) return msg.trim();
   } catch {
     // ignore json parse failure
@@ -127,7 +141,8 @@ async function callOpenAiCompatible(
   ai: AiSettings,
   model: string,
   opts: RequestOptions,
-  includePdfFileBlock: boolean
+  includePdfFileBlock: boolean,
+  includeJsonFormat: boolean
 ): Promise<string> {
   const baseUrl = resolveBaseUrl(ai);
   if (!baseUrl) throw new Error("Base URL is required for custom AI provider.");
@@ -168,21 +183,42 @@ async function callOpenAiCompatible(
     }),
   ];
 
+  const reasoningModel = isReasoningModel(model);
+  const body: Record<string, unknown> = {
+    model,
+    messages: formattedMessages,
+  };
+
+  if (!reasoningModel) {
+    body.temperature = opts.temperature ?? 0.2;
+  } else if (ai.provider === "openrouter") {
+    body.reasoning = { effort: "low" };
+  }
+
+  if (includeJsonFormat && opts.jsonMode) {
+    body.response_format = { type: "json_object" };
+  }
+
   const res = await fetch(`${baseUrl}/chat/completions`, {
     method: "POST",
     headers,
-    body: JSON.stringify({
-      model,
-      messages: formattedMessages,
-      temperature: opts.temperature ?? 0.2,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
-    if (includePdfFileBlock && opts.pdf?.fallbackText) {
-      return callOpenAiCompatible(ai, model, opts, false);
+    const errMsg = await readErrorMessage(res);
+    if (
+      includeJsonFormat &&
+      opts.jsonMode &&
+      res.status === 400 &&
+      /response_format|json_object/i.test(errMsg)
+    ) {
+      return callOpenAiCompatible(ai, model, opts, includePdfFileBlock, false);
     }
-    throw new Error(await readErrorMessage(res));
+    if (includePdfFileBlock && opts.pdf?.fallbackText) {
+      return callOpenAiCompatible(ai, model, opts, false, includeJsonFormat);
+    }
+    throw new Error(errMsg);
   }
 
   const data = await res.json();
@@ -266,7 +302,8 @@ async function callGemini(
   ai: AiSettings,
   model: string,
   opts: RequestOptions,
-  includePdfBlock: boolean
+  includePdfBlock: boolean,
+  includeJsonMime: boolean
 ): Promise<string> {
   const baseUrl = resolveBaseUrl(ai);
   const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(
@@ -298,21 +335,37 @@ async function callGemini(
     return { role, parts: [{ text: m.content }] };
   });
 
+  const generationConfig: Record<string, unknown> = {
+    temperature: opts.temperature ?? 0.2,
+  };
+  if (includeJsonMime && opts.jsonMode) {
+    generationConfig.responseMimeType = "application/json";
+  }
+
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: opts.system }] },
       contents,
-      generationConfig: { temperature: opts.temperature ?? 0.2 },
+      generationConfig,
     }),
   });
 
   if (!res.ok) {
-    if (includePdfBlock && opts.pdf?.fallbackText) {
-      return callGemini(ai, model, opts, false);
+    const errMsg = await readErrorMessage(res);
+    if (
+      includeJsonMime &&
+      opts.jsonMode &&
+      res.status === 400 &&
+      /responseMimeType|json/i.test(errMsg)
+    ) {
+      return callGemini(ai, model, opts, includePdfBlock, false);
     }
-    throw new Error(await readErrorMessage(res));
+    if (includePdfBlock && opts.pdf?.fallbackText) {
+      return callGemini(ai, model, opts, false, includeJsonMime);
+    }
+    throw new Error(errMsg);
   }
 
   const data = await res.json();
@@ -332,10 +385,18 @@ async function runAiRequest(ai: AiSettings, opts: RequestOptions): Promise<strin
     return callAnthropic(ai, model, opts, Boolean(opts.pdf));
   }
   if (ai.provider === "gemini") {
-    return callGemini(ai, model, opts, Boolean(opts.pdf));
+    return callGemini(ai, model, opts, Boolean(opts.pdf), Boolean(opts.jsonMode));
   }
-  const supportsFileBlock = ai.provider === "openai";
-  return callOpenAiCompatible(ai, model, opts, supportsFileBlock && Boolean(opts.pdf));
+  const supportsFileBlock =
+    ai.provider === "openai" ||
+    (ai.provider === "openrouter" && supportsNativePdfOnOpenRouter(model));
+  return callOpenAiCompatible(
+    ai,
+    model,
+    opts,
+    supportsFileBlock && Boolean(opts.pdf),
+    Boolean(opts.jsonMode)
+  );
 }
 
 function buildWorkspaceSummary(state: AppState): string {
@@ -408,24 +469,58 @@ function buildWorkspaceSummary(state: AppState): string {
   return JSON.stringify(summary);
 }
 
+export function buildChatSystemPrompt(workspaceJson: string): string {
+  return [
+    "You are the embedded financial analytics assistant inside remot, a local-first remote-work earnings tracker.",
+    "STRICT GROUNDING RULES:",
+    "1. Use ONLY the numbers, platforms, and entries present in WORKSPACE_JSON. Never fabricate, assume, or estimate missing data.",
+    "2. Double-check every arithmetic operation step by step (sums, differences, remaining goal = monthlyGoal - thisMonth.earnings, required hours = remaining / hourlyRate).",
+    "3. Always include the currency code or symbol with monetary figures and preserve exact decimals when non-zero (e.g., 43.20, 42.5).",
+    "4. Reply in the exact same language as the user's message.",
+    "5. Keep answers concise, direct, and structured—no filler.",
+    `WORKSPACE_JSON: ${workspaceJson}`,
+  ].join("\n");
+}
+
+export function buildExtractionSystemPrompt(existingNames: string[], todayIso: string): string {
+  return [
+    "You are a zero-error financial statement parser for remot, a remote-work earnings tracker.",
+    "Your ONLY job is to extract valid billable work/earnings line items from uploaded CSV, XLSX, XML, JSON, or PDF statements.",
+    "OUTPUT FORMAT: Return ONLY a raw JSON object with NO markdown fences, NO commentary, and NO extra keys:",
+    '{"entries":[{"platformName":"string","title":"string","date":"YYYY-MM-DD","hours":0,"quantity":1,"rate":0,"amount":0,"status":"paid|pending_payout|review|active","sector":"AI Training|Data Annotation|Freelance|Development|Consulting|Testing|Design|Content|Other"}]}',
+    "",
+    "FIELD RULES:",
+    `- platformName: Match existing user platforms case-insensitively and normalize suffixes/legal names (e.g. "Outlier.ai" -> "Outlier", "Upwork Inc." -> "Upwork", "DataAnnotation.tech" -> "DataAnnotation"). Existing platforms: ${JSON.stringify(existingNames)}.`,
+    "- title: Concise, non-empty task/project/invoice line description.",
+    `- date: Strict ISO YYYY-MM-DD. Accurately convert MM/DD/YYYY, DD.MM.YYYY, "Dec 18, 2026", and ISO timestamps. Use ${todayIso} ONLY if completely absent.`,
+    '- hours: Decimal number >= 0 (e.g. "2h 30m" -> 2.5, "1:45" -> 1.75). Use 0 if task-based/flat-fee with no hours listed.',
+    "- quantity: Integer >= 1 (default 1).",
+    "- rate: Numeric unit/hourly rate without currency symbols. Use 0 if only total amount is given. If hours > 0 and amount > 0 without rate, compute rate = round(amount / hours, 2).",
+    "- amount: Numeric line-item amount without currency symbols or thousands separators. Handle BOTH US (1,250.50 -> 1250.5) and European (1.250,50 -> 1250.5) formats accurately. If amount is missing but hours > 0 and rate > 0, compute amount = round(hours * rate, 2).",
+    '- status: STRICTLY one of "paid" | "pending_payout" | "review" | "active". Map: paid/settled/disbursed/cleared/completed/ödenen -> "paid"; pending/approved/processing/scheduled/unpaid/beklemede -> "pending_payout"; submitted/under review/review/qa/incelemede -> "review"; active/in progress/ongoing -> "active".',
+    `- sector: STRICTLY one of: ${SECTORS.join(" | ")}.`,
+    "",
+    "STRICT EXCLUSION RULES (DO NOT EXTRACT):",
+    "- IGNORE header rows, blank rows, notes, and metadata.",
+    "- IGNORE subtotals, grand totals, summary footer tags/rows (e.g. Subtotal, Total, GRAND TOTAL, <summary>).",
+    "- IGNORE tax totals, platform fee summary rows, and bank withdrawal/payout transfer rows.",
+    "- IGNORE canceled, cancelled, void, voided, refunded, rejected, failed, or reversed items.",
+    "- NEVER invent entries and NEVER double-count individual items alongside a summary row.",
+  ].join("\n");
+}
+
 export async function sendAiChat(
   ai: AiSettings,
   history: ChatMessage[],
   userMessage: string,
   state: AppState
 ): Promise<string> {
-  const system = [
-    "You are the embedded assistant inside remot, a local-first remote-work earnings tracker.",
-    "Answer concisely and accurately using only the workspace JSON below.",
-    "Reply in the same language as the user's message.",
-    `WORKSPACE_JSON: ${buildWorkspaceSummary(state)}`,
-  ].join("\n");
-
+  const system = buildChatSystemPrompt(buildWorkspaceSummary(state));
   const recent = history.slice(-10).map((m) => ({ role: m.role, content: m.content }));
   const reply = await runAiRequest(ai, {
     system,
     messages: [...recent, { role: "user", content: userMessage }],
-    temperature: 0.3,
+    temperature: 0.2,
   });
 
   return reply || "No response returned.";
@@ -486,21 +581,13 @@ export async function extractEarningsWithAi(
   state: AppState
 ): Promise<ExtractedImportItem[]> {
   const existingNames = state.platforms.map((p) => p.name);
-  const system = [
-    "You extract earnings/work entries from uploaded CSV, XLSX, XML, JSON, or PDF statements.",
-    "Return ONLY valid JSON matching this exact schema with no extra commentary:",
-    '{"entries":[{"platformName":"string","title":"string","date":"YYYY-MM-DD","hours":0,"quantity":1,"rate":0,"amount":0,"status":"paid|pending_payout|review|active","sector":"AI Training|Data Annotation|Freelance|Development|Consulting|Testing|Design|Content|Other"}]}',
-    `Existing user platforms (prefer matching these exact names): ${JSON.stringify(existingNames)}.`,
-    "If a row lists total amount without hours or rate, keep hours=0, quantity=1, and set amount to the numeric total.",
-    "If a row lists hours and amount without rate, compute rate=amount/hours.",
-    `Default today's date only when missing: ${new Date().toISOString().slice(0, 10)}.`,
-    "Ignore header rows, totals/summary footer rows, and empty lines.",
-  ].join("\n");
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const system = buildExtractionSystemPrompt(existingNames, todayIso);
 
   const prompt =
     file.kind === "pdf"
-      ? `Extract all work/earnings entries from the attached PDF file "${file.fileName}".`
-      : `Extract all work/earnings entries from "${file.fileName}" (${file.kind.toUpperCase()}):\n\n${file.text}`;
+      ? `Extract all valid work/earnings line items from the attached PDF file "${file.fileName}".`
+      : `Extract all valid work/earnings line items from "${file.fileName}" (${file.kind.toUpperCase()}):\n\n${file.text}`;
 
   const rawReply = await runAiRequest(ai, {
     system,
@@ -510,6 +597,7 @@ export async function extractEarningsWithAi(
         ? { fileName: file.fileName, base64: file.base64, fallbackText: file.text }
         : undefined,
     temperature: 0,
+    jsonMode: true,
   });
 
   const jsonText = stripJsonFence(rawReply);
@@ -533,7 +621,7 @@ export async function extractEarningsWithAi(
     const billingType = matched?.billingType ?? "hourly";
 
     let hours = Math.max(0, Number(row.hours) || 0);
-    let quantity = Math.max(0, Number(row.quantity) || 1);
+    let quantity = Math.max(1, Math.round(Number(row.quantity) || 1));
     let rate = Math.max(0, Number(row.rate) || 0);
     const amount = Math.max(0, Number(row.amount) || 0);
 
@@ -543,11 +631,15 @@ export async function extractEarningsWithAi(
         rate = Number(amount.toFixed(2));
       } else if (hours > 0 && rate === 0 && amount > 0) {
         rate = Number((amount / hours).toFixed(2));
+      } else if (amount > 0 && hours > 0 && Math.abs(hours * rate - amount) > 0.05) {
+        rate = Number((amount / hours).toFixed(2));
       } else if (rate === 0 && matched?.defaultRate) {
         rate = matched.defaultRate;
       }
+    } else if (amount > 0 && Math.abs(quantity * rate - amount) > 0.05) {
+      rate = Number((amount / quantity).toFixed(2));
     } else if (rate === 0 && amount > 0) {
-      rate = Number((amount / Math.max(1, quantity)).toFixed(2));
+      rate = Number((amount / quantity).toFixed(2));
     }
 
     return {
@@ -559,7 +651,7 @@ export async function extractEarningsWithAi(
       title: String(row.title ?? "").trim() || `${platformName} Earnings`,
       date: normalizeDate(row.date),
       hours: Number(hours.toFixed(2)),
-      quantity: Math.max(1, Math.round(quantity)),
+      quantity,
       rate: Number(rate.toFixed(2)),
       status: normalizeStatus(row.status),
     };
