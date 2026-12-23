@@ -16,6 +16,7 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
 - [x] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
 - [x] **M11 (`v1.1.0`)** — Accounts & Neon Postgres cloud sync, Google OAuth, AI chat/import & history, Dark Mode & Nordic Calm themes, Projects refactor, and refreshed brand/icons.
+- [ ] **M12 (Planned)** — Transactional email authentication via Resend (6-digit email verification OTP on sign-up, email-based password reset, and optional email OTP / 2FA).
 
 ## Changelog
 
