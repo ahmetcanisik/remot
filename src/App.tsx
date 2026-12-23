@@ -1,24 +1,200 @@
-import { useState } from "react";
-import type { NavTab, WorkEntry } from "./types";
-import { AppProvider } from "./store/AppContext";
+import { useEffect, useState } from "react";
+import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
+import { AppProvider, useApp } from "./store/AppContext";
+import { AuthProvider, useAuth } from "./store/AuthContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
+import {
+  getWorkspaceStorageKey,
+  loadChatSessions,
+  loadLastTheme,
+  saveChatSessions,
+} from "./lib/auth";
 import { openExternalUrl } from "./lib/updater";
+import { isAiConfigured, sendAiChat } from "./lib/ai";
+import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
-import { PlatformsPage } from "./pages/PlatformsPage";
+import { ChatPage } from "./pages/ChatPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
 import { TasksPage } from "./pages/TasksPage";
 import { PayoutsPage } from "./pages/PayoutsPage";
 import { TimerPage } from "./pages/TimerPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { AuthPage, type AuthMode } from "./pages/AuthPage";
+import { LegalPage, type LegalDoc } from "./pages/LegalPage";
+import { LockScreen } from "./pages/LockScreen";
+import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
+import { AiImportModal } from "./components/modals/AiImportModal";
+import { SetupWizard } from "./components/setup/SetupWizard";
 
-function RemotApp() {
+function getLegalDocFromPath(): LegalDoc | null {
+  if (typeof window === "undefined") return null;
+  const path = window.location.pathname.replace(/\/+$/, "");
+  if (path === "/privacy") return "privacy";
+  if (path === "/terms") return "terms";
+  return null;
+}
+
+function deriveChatTitle(prompt: string): string {
+  const collapsed = prompt.trim().replace(/\s+/g, " ");
+  if (collapsed.length <= 44) return collapsed || "New Chat";
+  return `${collapsed.slice(0, 41).trimEnd()}...`;
+}
+
+function RemotApp({
+  accountId,
+  onOpenLegal,
+}: {
+  accountId: string;
+  onOpenLegal: (doc: LegalDoc) => void;
+}) {
+  const { state } = useApp();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
+  const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
+
+  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() =>
+    loadChatSessions(accountId)
+  );
+  const [activeChatId, setActiveChatId] = useState<string | null>(
+    () => loadChatSessions(accountId)[0]?.id ?? null
+  );
+  const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
+  const [chatError, setChatError] = useState<string | null>(null);
+
   const updater = useUpdater();
+
+  useEffect(() => {
+    saveChatSessions(accountId, chatSessions);
+  }, [accountId, chatSessions]);
+
+  if (!state.setupCompleted) {
+    return <SetupWizard />;
+  }
+
+  const activeSession = chatSessions.find((s) => s.id === activeChatId) ?? null;
+  const activeMessages = activeSession?.messages ?? [];
+  const isChatLoading = Boolean(loadingChatId && loadingChatId === activeChatId);
+
+  const openImport = (file?: File) => {
+    setImportInitialFile(file ?? null);
+    setImportModalOpen(true);
+  };
+
+  const handleNewChat = () => {
+    setActiveChatId(null);
+    setChatError(null);
+  };
+
+  const handleSelectChat = (id: string) => {
+    setActiveChatId(id);
+    setChatError(null);
+  };
+
+  const handleRenameChat = (id: string, title: string) => {
+    const clean = title.trim().replace(/\s+/g, " ").slice(0, 80);
+    if (!clean) return;
+    setChatSessions((prev) =>
+      prev.map((session) =>
+        session.id === id
+          ? { ...session, title: clean, updatedAt: new Date().toISOString() }
+          : session
+      )
+    );
+  };
+
+  const handleDeleteChat = (id: string) => {
+    setChatSessions((prev) => {
+      const next = prev.filter((session) => session.id !== id);
+      if (activeChatId === id) {
+        setActiveChatId(next[0]?.id ?? null);
+      }
+      return next;
+    });
+    if (activeChatId === id) {
+      setChatError(null);
+    }
+  };
+
+  const handleSendChat = async (promptText: string, navigateToChat = false) => {
+    const clean = promptText.trim();
+    if (!clean) return;
+    if (navigateToChat) {
+      setActiveTab("chat");
+    }
+    if (loadingChatId) return;
+
+    if (!isAiConfigured(state.settings.ai)) {
+      setChatError("Configure your AI provider and model in Settings first.");
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const userMsg: ChatMessage = {
+      id: `msg-u-${Date.now().toString(36)}`,
+      role: "user",
+      content: clean,
+      createdAt: now,
+    };
+
+    const existing = chatSessions.find((s) => s.id === activeChatId) ?? null;
+    const prevMessages = existing?.messages ?? [];
+    const targetChatId = existing?.id ?? `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+    if (existing) {
+      setChatSessions((prev) =>
+        prev
+          .map((session) =>
+            session.id === targetChatId
+              ? { ...session, messages: [...session.messages, userMsg], updatedAt: now }
+              : session
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      );
+    } else {
+      const nextSession: ChatSession = {
+        id: targetChatId,
+        title: deriveChatTitle(clean),
+        messages: [userMsg],
+        createdAt: now,
+        updatedAt: now,
+      };
+      setChatSessions((prev) => [nextSession, ...prev]);
+      setActiveChatId(targetChatId);
+    }
+
+    setLoadingChatId(targetChatId);
+    setChatError(null);
+
+    try {
+      const reply = await sendAiChat(state.settings.ai, prevMessages, clean, state);
+      const replyTime = new Date().toISOString();
+      const assistantMsg: ChatMessage = {
+        id: `msg-a-${Date.now().toString(36)}`,
+        role: "assistant",
+        content: reply,
+        createdAt: replyTime,
+      };
+      setChatSessions((prev) =>
+        prev
+          .map((session) =>
+            session.id === targetChatId
+              ? { ...session, messages: [...session.messages, assistantMsg], updatedAt: replyTime }
+              : session
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      );
+    } catch (err) {
+      setChatError(err instanceof Error ? err.message : "AI request failed.");
+    } finally {
+      setLoadingChatId((cur) => (cur === targetChatId ? null : cur));
+    }
+  };
 
   return (
     <>
@@ -29,7 +205,8 @@ function RemotApp() {
         onSearchChange={setSearchQuery}
         update={{
           availableVersion:
-            updater.status === "available" || updater.status === "downloading"
+            updater.platform !== "web" &&
+            (updater.status === "available" || updater.status === "downloading")
               ? updater.updateInfo?.version
               : null,
           progress: updater.progress,
@@ -40,16 +217,38 @@ function RemotApp() {
       >
         {activeTab === "overview" && (
           <OverviewPage
+            chatMessageCount={activeMessages.length}
+            chatLoading={isChatLoading}
+            onSubmitChat={(prompt) => void handleSendChat(prompt, true)}
+            onOpenChat={() => setActiveTab("chat")}
             onQuickLog={() => {
               setEditingEntry(null);
               setLogModalOpen(true);
             }}
             onOpenTimer={() => setActiveTab("timer")}
-            onOpenPlatforms={() => setActiveTab("platforms")}
+            onOpenProjects={() => setActiveTab("projects")}
+            onOpenImport={openImport}
+            onOpenSettings={() => setActiveTab("settings")}
           />
         )}
-        {activeTab === "platforms" && (
-          <PlatformsPage
+        {activeTab === "chat" && (
+          <ChatPage
+            sessions={chatSessions}
+            activeChatId={activeChatId}
+            messages={activeMessages}
+            loading={isChatLoading}
+            error={chatError}
+            onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
+            onNewChat={handleNewChat}
+            onSelectChat={handleSelectChat}
+            onRenameChat={handleRenameChat}
+            onDeleteChat={handleDeleteChat}
+            onOpenImport={openImport}
+            onOpenSettings={() => setActiveTab("settings")}
+          />
+        )}
+        {activeTab === "projects" && (
+          <ProjectsPage
             searchQuery={searchQuery}
             onOpenExternal={(url) => void openExternalUrl(url)}
           />
@@ -65,12 +264,15 @@ function RemotApp() {
               setEditingEntry(entry);
               setLogModalOpen(true);
             }}
+            onOpenImport={() => openImport()}
           />
         )}
-        {activeTab === "payouts" && <PayoutsPage />}
+        {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
         {activeTab === "timer" && <TimerPage />}
         {activeTab === "analytics" && <AnalyticsPage />}
-        {activeTab === "settings" && <SettingsPage />}
+        {activeTab === "settings" && (
+          <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+        )}
       </AppShell>
 
       <QuickLogModal
@@ -81,16 +283,123 @@ function RemotApp() {
         }}
         editingEntry={editingEntry}
       />
+
+      <AiImportModal
+        open={importModalOpen}
+        initialFile={importInitialFile}
+        onClose={() => {
+          setImportModalOpen(false);
+          setImportInitialFile(null);
+        }}
+        onOpenSettings={() => setActiveTab("settings")}
+      />
     </>
+  );
+}
+
+function AppGate() {
+  const {
+    bootstrapping,
+    currentUser,
+    isLocked,
+    pendingRecoveryCode,
+    dismissRecoveryCode,
+    signOut,
+  } = useAuth();
+  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>("signin");
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(() => getLegalDocFromPath());
+
+  const navigateLegal = (doc: LegalDoc | null) => {
+    setLegalDoc(doc);
+    const nextPath = doc ? `/${doc}` : "/";
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, "", nextPath);
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => setLegalDoc(getLegalDocFromPath());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useEffect(() => {
+    const theme = loadLastTheme();
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute(
+        "content",
+        theme === "nordic" ? "#F6F8FA" : theme === "dark" ? "#0E0E11" : "#18181B"
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (currentUser && authInitialMode !== "signin") {
+      setAuthInitialMode("signin");
+    }
+  }, [currentUser, authInitialMode]);
+
+  // Public legal pages must render without authentication (for OAuth verification & users)
+  if (legalDoc) {
+    return (
+      <LegalPage
+        doc={legalDoc}
+        onBack={() => navigateLegal(null)}
+        onSwitchDoc={(doc) => navigateLegal(doc)}
+      />
+    );
+  }
+
+  if (bootstrapping) {
+    return <LoadingScreen theme={loadLastTheme()} />;
+  }
+
+  if (!currentUser) {
+    return <AuthPage initialMode={authInitialMode} onOpenLegal={(doc) => navigateLegal(doc)} />;
+  }
+
+  if (pendingRecoveryCode) {
+    return (
+      <RecoveryCodeCard
+        code={pendingRecoveryCode}
+        email={currentUser.email}
+        onContinue={dismissRecoveryCode}
+      />
+    );
+  }
+
+  if (isLocked) {
+    return (
+      <LockScreen
+        onForgotPassword={() => {
+          setAuthInitialMode("recovery");
+          void signOut(currentUser.email);
+        }}
+      />
+    );
+  }
+
+  return (
+    <AppProvider
+      key={currentUser.id}
+      accountId={currentUser.id}
+      storageKey={getWorkspaceStorageKey(currentUser.id)}
+      accountProfile={{ name: currentUser.name, email: currentUser.email }}
+      cloudSyncEnabled={!currentUser.isLocalDevAdmin}
+    >
+      <RemotApp accountId={currentUser.id} onOpenLegal={(doc) => navigateLegal(doc)} />
+    </AppProvider>
   );
 }
 
 export default function App() {
   return (
-    <AppProvider>
+    <AuthProvider>
       <UpdaterProvider>
-        <RemotApp />
+        <AppGate />
       </UpdaterProvider>
-    </AppProvider>
+    </AuthProvider>
   );
 }

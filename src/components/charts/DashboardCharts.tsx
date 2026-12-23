@@ -1,31 +1,52 @@
 import { useState } from "react";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import type { CurrencyCode } from "../../types";
-import type { PlatformBreakdown, SeriesPoint } from "../../lib/analytics";
+import type { ProjectBreakdown, SeriesPoint } from "../../lib/analytics";
 import { formatCompactCurrency, formatCurrency, formatHours } from "../../lib/analytics";
+import { useApp } from "../../store/AppContext";
 
 export function BubbleBreakdownChart({
   items,
   currency,
 }: {
-  items: PlatformBreakdown[];
+  items: ProjectBreakdown[];
   currency: CurrencyCode;
 }) {
+  const { state } = useApp();
+  const isNordic = state.settings.theme === "nordic";
+  const isDark = state.settings.theme === "dark";
   const [hovered, setHovered] = useState<string | null>(null);
   const top3 = items.slice(0, 3);
 
-  const slots = [
-    { cx: 112, cy: 112, r: 72, fill: "#B8B3F7", text: "#16161A" },
-    { cx: 224, cy: 128, r: 58, fill: "#222226", text: "#FFFFFF" },
-    { cx: 156, cy: 194, r: 44, fill: "#D4F35E", text: "#16161A" },
-  ];
+  const slots = isNordic
+    ? [
+        { cx: 112, cy: 112, r: 72, fill: "#2F6FED", text: "#FFFFFF" },
+        { cx: 224, cy: 128, r: 58, fill: "#16212C", text: "#FFFFFF" },
+        { cx: 156, cy: 194, r: 44, fill: "#2E7D61", text: "#FFFFFF" },
+      ]
+    : isDark
+    ? [
+        { cx: 112, cy: 112, r: 72, fill: "#B8B3F7", text: "#141417" },
+        { cx: 224, cy: 128, r: 58, fill: "#32323D", text: "#FFFFFF" },
+        { cx: 156, cy: 194, r: 44, fill: "#D4F35E", text: "#141417" },
+      ]
+    : [
+        { cx: 112, cy: 112, r: 72, fill: "#B8B3F7", text: "#16161A" },
+        { cx: 224, cy: 128, r: 58, fill: "#222226", text: "#FFFFFF" },
+        { cx: 156, cy: 194, r: 44, fill: "#D4F35E", text: "#16161A" },
+      ];
 
-  const barColors = ["#B8B3F7", "#222226", "#D4F35E"];
+  const barColors = isNordic
+    ? ["#2F6FED", "#16212C", "#2E7D61"]
+    : isDark
+    ? ["#B8B3F7", "#71717A", "#D4F35E"]
+    : ["#B8B3F7", "#222226", "#D4F35E"];
+  const trackColor = "var(--t-divider)";
 
   if (top3.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-12 text-center">
-        <div className="w-24 h-24 rounded-full bg-[#EFEFF1] flex items-center justify-center text-xs font-semibold text-[#787885]">
+        <div className="w-24 h-24 rounded-full bg-[var(--t-divider)] flex items-center justify-center text-xs font-semibold text-[var(--t-muted)]">
           No data
         </div>
       </div>
@@ -38,18 +59,19 @@ export function BubbleBreakdownChart({
         <svg viewBox="0 0 320 250" className="w-full max-w-[300px] h-auto overflow-visible">
           {top3.map((item, idx) => {
             const slot = slots[idx];
-            const ratio = top3[0].amount > 0 ? Math.max(0.68, Math.sqrt(item.amount / top3[0].amount)) : 1;
+            const ratio =
+              top3[0].amount > 0 ? Math.max(0.68, Math.sqrt(item.amount / top3[0].amount)) : 1;
             const radius = idx === 0 ? 74 : Math.max(38, Math.round(70 * ratio));
-            const isHovered = hovered === item.platformId;
+            const isHovered = hovered === item.projectId;
             return (
               <g
-                key={item.platformId}
+                key={item.projectId}
                 className="cursor-pointer transition-transform duration-200"
                 style={{
                   transformOrigin: `${slot.cx}px ${slot.cy}px`,
                   transform: isHovered ? "scale(1.05)" : "scale(1)",
                 }}
-                onMouseEnter={() => setHovered(item.platformId)}
+                onMouseEnter={() => setHovered(item.projectId)}
                 onMouseLeave={() => setHovered(null)}
               >
                 <circle
@@ -57,7 +79,7 @@ export function BubbleBreakdownChart({
                   cy={slot.cy}
                   r={radius}
                   fill={slot.fill}
-                  stroke="#FFFFFF"
+                  stroke="var(--t-surface)"
                   strokeWidth="3"
                 />
                 <text
@@ -87,9 +109,9 @@ export function BubbleBreakdownChart({
           })}
         </svg>
         {hovered && (
-          <div className="pointer-events-none absolute -top-2 right-0 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-medium text-white shadow-sm tabular-nums">
+          <div className="pointer-events-none absolute -top-2 right-0 rounded-full bg-[var(--t-primary)] px-3 py-1 text-[11px] font-medium text-[var(--t-primary-ink)] shadow-sm tabular-nums">
             {(() => {
-              const found = top3.find((t) => t.platformId === hovered);
+              const found = top3.find((t) => t.projectId === hovered);
               if (!found) return null;
               return `${found.name}: ${formatCurrency(found.amount, currency, 0)} · ${found.hours.toFixed(1)}h`;
             })()}
@@ -99,15 +121,15 @@ export function BubbleBreakdownChart({
 
       <div className="flex flex-col gap-3.5 pt-1">
         {top3.map((item, idx) => (
-          <div key={item.platformId} className="flex flex-col gap-1.5">
+          <div key={item.projectId} className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between">
               <div className="flex items-baseline gap-1 tabular-nums">
-                <span className="text-[22px] font-bold tracking-tight text-[#16161A]">
+                <span className="text-[22px] font-bold tracking-tight text-[var(--t-ink)]">
                   {item.percent}
                 </span>
-                <span className="text-xs font-medium text-[#787885]">%</span>
+                <span className="text-xs font-medium text-[var(--t-muted)]">%</span>
               </div>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#16161A]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--t-ink)]">
                 <span>{item.name}</span>
                 <span
                   className="h-2 w-2 rounded-full"
@@ -115,7 +137,10 @@ export function BubbleBreakdownChart({
                 />
               </div>
             </div>
-            <div className="h-2 w-full rounded-full bg-[#EFEFF1] overflow-hidden">
+            <div
+              className="h-2 w-full rounded-full overflow-hidden"
+              style={{ backgroundColor: trackColor }}
+            >
               <div
                 className="h-full rounded-full transition-all duration-500"
                 style={{
@@ -132,6 +157,9 @@ export function BubbleBreakdownChart({
 }
 
 export function DotMatrixChart({ values }: { values: number[] }) {
+  const { state } = useApp();
+  const isNordic = state.settings.theme === "nordic";
+  const isDark = state.settings.theme === "dark";
   const rows = 6;
   const cols = values.length;
   return (
@@ -142,7 +170,27 @@ export function DotMatrixChart({ values }: { values: number[] }) {
             const fromBottom = rows - rowIdx;
             const active = fromBottom <= level;
             const isPeak = fromBottom === level && level >= 4;
-            const fill = !active
+            const fill = isNordic
+              ? !active
+                ? "#EEF1F4"
+                : isPeak
+                ? "#2F6FED"
+                : fromBottom >= 4
+                ? "#6F9DF5"
+                : fromBottom >= 2
+                ? "#B4CCFA"
+                : "#DCE6FB"
+              : isDark
+              ? !active
+                ? "#272730"
+                : isPeak
+                ? "#D4F35E"
+                : fromBottom >= 4
+                ? "#B8B3F7"
+                : fromBottom >= 2
+                ? "#6F69B8"
+                : "#403C66"
+              : !active
               ? "#F0F0F4"
               : isPeak
               ? "#8E86F5"
@@ -176,6 +224,8 @@ export function MonthlyAnalysisChart({
   weeklySeries: SeriesPoint[];
   currency: CurrencyCode;
 }) {
+  const { state } = useApp();
+  const isNordic = state.settings.theme === "nordic";
   const [mode, setMode] = useState<"monthly" | "weekly">("monthly");
   const series = mode === "monthly" ? monthlySeries : weeklySeries;
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -193,23 +243,32 @@ export function MonthlyAnalysisChart({
 
   const maxEarn = Math.max(100, ...series.map((s) => s.earnings));
   const maxHours = Math.max(10, ...series.map((s) => s.hours));
-  const patternId = `hatch-${mode}`;
+  const patternId = `hatch-${state.settings.theme}-${mode}`;
+
+  const earnBarColor = isNordic ? "#2F6FED" : "#D4F35E";
+  const hrsBarColor = isNordic ? "#2E7D61" : "#B8B3F7";
+  const hatchBg = isNordic ? "#F7F9FB" : state.settings.theme === "dark" ? "#1C1C23" : "#2A2A2F";
+  const hatchStroke = isNordic ? "#DCE6FB" : "#4D542E";
+  const labelActive = isNordic ? "#16212C" : "#FFFFFF";
+  const labelMuted = isNordic ? "#6C7A89" : "#8B8B96";
 
   return (
-    <div className="rounded-[24px] bg-[#1F1F23] text-white p-5 sm:p-6 flex flex-col justify-between h-full">
+    <div className="rounded-[24px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-5 sm:p-6 flex flex-col justify-between h-full">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="h-8 w-8 rounded-full bg-white/10 flex items-center justify-center">
-            <MoreVertical className="h-4 w-4 text-white/80 rotate-90" />
+          <div className="h-8 w-8 rounded-full bg-[var(--t-hero-control)] flex items-center justify-center">
+            <MoreVertical className="h-4 w-4 text-[var(--t-hero-muted)] rotate-90" />
           </div>
-          <span className="text-[15px] font-semibold text-white">Income Analysis</span>
+          <span className="text-[15px] font-semibold text-[var(--t-hero-ink)]">
+            Income Analysis
+          </span>
         </div>
         <button
           onClick={() => {
             setMode((m) => (m === "monthly" ? "weekly" : "monthly"));
             setSelectedKey(null);
           }}
-          className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-hero-control)] hover:bg-[var(--t-hero-control-hover)] px-3.5 py-1.5 text-xs font-medium text-[var(--t-hero-ink)] transition-colors cursor-pointer"
         >
           {mode === "monthly" ? "Monthly" : "Weekly"}
           <ChevronDown className="h-3.5 w-3.5 opacity-80" />
@@ -218,29 +277,37 @@ export function MonthlyAnalysisChart({
 
       <div className="grid grid-cols-2 gap-4 mt-5 mb-4 max-w-[380px]">
         <div className="flex items-start gap-2.5">
-          <span className="mt-1 h-7 w-1.5 rounded-full bg-[#D4F35E] shrink-0" />
+          <span
+            className="mt-1 h-7 w-1.5 rounded-full shrink-0"
+            style={{ backgroundColor: earnBarColor }}
+          />
           <div>
             <div className="flex items-baseline gap-1 tabular-nums">
               <span className="text-[28px] sm:text-[32px] font-bold leading-none tracking-tight">
                 {activePoint.efficiency}
               </span>
-              <span className="text-xs font-medium text-white/60">%</span>
+              <span className="text-xs font-medium text-[var(--t-hero-muted)]">%</span>
             </div>
-            <div className="text-[11px] font-medium text-white/55 mt-1">
+            <div className="text-[11px] font-medium text-[var(--t-hero-muted)] mt-1">
               Target · {formatCurrency(activePoint.earnings, currency, 0)}
             </div>
           </div>
         </div>
 
         <div className="flex items-start gap-2.5">
-          <span className="mt-1 h-7 w-1.5 rounded-full bg-[#B8B3F7] shrink-0" />
+          <span
+            className="mt-1 h-7 w-1.5 rounded-full shrink-0"
+            style={{ backgroundColor: hrsBarColor }}
+          />
           <div>
             <div className="flex items-baseline gap-1 tabular-nums">
               <span className="text-[28px] sm:text-[32px] font-bold leading-none tracking-tight">
                 {formatHours(activePoint.hours)}
               </span>
             </div>
-            <div className="text-[11px] font-medium text-white/55 mt-1">Billable Duration</div>
+            <div className="text-[11px] font-medium text-[var(--t-hero-muted)] mt-1">
+              Billable Duration
+            </div>
           </div>
         </div>
       </div>
@@ -255,8 +322,8 @@ export function MonthlyAnalysisChart({
               patternUnits="userSpaceOnUse"
               patternTransform="rotate(42)"
             >
-              <rect width="7" height="7" fill="#2A2A2F" />
-              <line x1="0" y1="0" x2="0" y2="7" stroke="#4D542E" strokeWidth="2.2" />
+              <rect width="7" height="7" fill={hatchBg} />
+              <line x1="0" y1="0" x2="0" y2="7" stroke={hatchStroke} strokeWidth="2.2" />
             </pattern>
           </defs>
 
@@ -277,7 +344,7 @@ export function MonthlyAnalysisChart({
                   width="22"
                   height={earnH}
                   rx="11"
-                  fill={isSelected ? "#D4F35E" : `url(#${patternId})`}
+                  fill={isSelected ? earnBarColor : `url(#${patternId})`}
                   className="transition-all duration-300"
                 />
                 <rect
@@ -286,7 +353,7 @@ export function MonthlyAnalysisChart({
                   width="22"
                   height={hrsH}
                   rx="11"
-                  fill={isSelected ? "#B8B3F7" : `url(#${patternId})`}
+                  fill={isSelected ? hrsBarColor : `url(#${patternId})`}
                   className="transition-all duration-300"
                 />
                 <text
@@ -295,7 +362,7 @@ export function MonthlyAnalysisChart({
                   textAnchor="middle"
                   fontSize="11"
                   fontWeight={isSelected ? "700" : "500"}
-                  fill={isSelected ? "#FFFFFF" : "#8B8B96"}
+                  fill={isSelected ? labelActive : labelMuted}
                 >
                   {point.label}
                   {isSelected ? " ↗" : ""}

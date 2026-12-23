@@ -1,45 +1,74 @@
-import { useState } from "react";
-import { ArrowRight, Pencil, Plus, Trash2 } from "lucide-react";
-import { PLATFORM_COLORS, type WorkEntry, type WorkStatus } from "../types";
+import { useEffect, useState } from "react";
+import { ArrowRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { PROJECT_COLORS, type WorkEntry, type WorkStatus } from "../types";
 import { useApp } from "../store/AppContext";
 import { formatCurrency } from "../lib/analytics";
+import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
 const STATUS_META: Record<
   WorkStatus,
   { label: string; badge: string; next?: WorkStatus; nextLabel?: string }
 > = {
-  active: { label: "Active", badge: "bg-[#B8B3F7]/30 text-[#16161A]", next: "review", nextLabel: "Review" },
-  review: { label: "Review", badge: "bg-[#EFEFF1] text-[#16161A]", next: "pending_payout", nextLabel: "Approve" },
-  pending_payout: { label: "Pending", badge: "bg-[#D4F35E]/60 text-[#16161A]", next: "paid", nextLabel: "Pay" },
-  paid: { label: "Paid", badge: "bg-[#18181B] text-white" },
+  active: {
+    label: "Active",
+    badge: "bg-[var(--t-accent-soft)] text-[var(--t-accent-soft-ink)]",
+    next: "review",
+    nextLabel: "Review",
+  },
+  review: {
+    label: "Review",
+    badge: "bg-[var(--t-info-bg)] text-[var(--t-info)]",
+    next: "pending_payout",
+    nextLabel: "Approve",
+  },
+  pending_payout: {
+    label: "Pending",
+    badge: "bg-[var(--t-warning-bg)] text-[var(--t-warning)]",
+    next: "paid",
+    nextLabel: "Pay",
+  },
+  paid: {
+    label: "Paid",
+    badge: "bg-[var(--t-success-bg)] text-[var(--t-success)]",
+  },
 };
 
 interface TasksPageProps {
   searchQuery: string;
   onAddLog: () => void;
   onEditLog: (entry: WorkEntry) => void;
+  onOpenImport: () => void;
 }
 
-export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) {
+export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: TasksPageProps) {
   const { state, setEntryStatus, deleteEntry } = useApp();
   const [statusFilter, setStatusFilter] = useState<WorkStatus | "all">("all");
-  const [platformFilter, setPlatformFilter] = useState<string>("all");
+  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
 
-  const platformMap = new Map(state.platforms.map((p) => [p.id, p]));
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter, projectFilter, searchQuery]);
+
+  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
 
   const filtered = state.entries
     .slice()
     .sort((a, b) => b.date.localeCompare(a.date))
     .filter((e) => {
       if (statusFilter !== "all" && e.status !== statusFilter) return false;
-      if (platformFilter !== "all" && e.platformId !== platformFilter) return false;
+      if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
       const q = searchQuery.trim().toLowerCase();
       if (q) {
-        const pName = platformMap.get(e.platformId)?.name.toLowerCase() ?? "";
-        return e.title.toLowerCase().includes(q) || pName.includes(q);
+        const prj = projectMap.get(e.projectId);
+        const pName = prj?.name.toLowerCase() ?? "";
+        const pPlatform = prj?.platform.toLowerCase() ?? "";
+        return e.title.toLowerCase().includes(q) || pName.includes(q) || pPlatform.includes(q);
       }
       return true;
     });
+
+  const paged = paginate(filtered, page, PAGE_SIZE);
 
   const counts = {
     all: state.entries.length,
@@ -53,21 +82,31 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[#16161A] leading-tight">
+          <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[var(--t-ink)] leading-tight">
             Tasks
           </h1>
-          <p className="text-xs sm:text-[13px] font-medium text-[#787885] mt-0.5">
+          <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
             Track work sessions, reviews, and payout status.
           </p>
         </div>
 
-        <button
-          onClick={onAddLog}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#2A2A2F] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-white cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          Log Work
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenImport}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Import
+          </button>
+
+          <button
+            onClick={onAddLog}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-primary-ink)] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            Log Work
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -79,14 +118,16 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
               onClick={() => setStatusFilter(st)}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold shrink-0 cursor-pointer ${
                 statusFilter === st
-                  ? "bg-[#18181B] text-white"
-                  : "bg-white text-[#787885] hover:text-[#16161A]"
+                  ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)]"
+                  : "bg-[var(--t-surface)] border border-[var(--t-card-border)] text-[var(--t-muted)] hover:text-[var(--t-ink)]"
               }`}
             >
               <span>{st === "all" ? "All" : STATUS_META[st].label}</span>
               <span
                 className={`rounded-full px-1.5 py-0.2 text-[10px] tabular-nums ${
-                  statusFilter === st ? "bg-white/20 text-white" : "bg-[#EFEFF1] text-[#16161A]"
+                  statusFilter === st
+                    ? "bg-black/15 text-current"
+                    : "bg-[var(--t-surface-hover)] text-[var(--t-ink)]"
                 }`}
               >
                 {counts[st]}
@@ -96,36 +137,39 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
         </div>
 
         <select
-          value={platformFilter}
-          onChange={(e) => setPlatformFilter(e.target.value)}
-          className="rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#16161A] outline-none border border-transparent focus:border-[#18181B]"
+          value={projectFilter}
+          onChange={(e) => setProjectFilter(e.target.value)}
+          className="rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-1.5 text-xs font-semibold text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
         >
-          <option value="all">All Platforms</option>
-          {state.platforms.map((p) => (
+          <option value="all">All Projects</option>
+          {state.projects.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name}
+              {p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name}
             </option>
           ))}
         </select>
       </div>
 
       {/* Entries List */}
-      <div className="rounded-[24px] bg-white overflow-hidden">
+      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-10 text-center">
-            <p className="text-sm font-semibold text-[#16161A]">No entries</p>
-            <p className="text-xs text-[#787885] mt-1">Adjust filters or log a new work session.</p>
+            <p className="text-sm font-semibold text-[var(--t-ink)]">No entries</p>
+            <p className="text-xs text-[var(--t-muted)] mt-1">
+              Adjust filters or log a new work session.
+            </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#EFEFF1]">
-            {filtered.map((entry) => {
-              const p = platformMap.get(entry.platformId);
-              const color = PLATFORM_COLORS[p?.color ?? "lavender"];
+          <>
+            <div className="divide-y divide-[var(--t-divider)]">
+              {paged.items.map((entry) => {
+              const p = projectMap.get(entry.projectId);
+              const color = PROJECT_COLORS[p?.color ?? "lavender"];
               const meta = STATUS_META[entry.status];
               return (
                 <div
                   key={entry.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-[#FAFAFB] transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 hover:bg-[var(--t-surface-subtle)] transition-colors"
                 >
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
                     <span
@@ -133,11 +177,14 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
                       style={{ backgroundColor: color.hex }}
                     />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#16161A] truncate">
+                      <div className="text-sm font-semibold text-[var(--t-ink)] truncate">
                         {entry.title}
                       </div>
-                      <div className="flex items-center gap-2 text-[11px] font-medium text-[#787885] mt-0.5 flex-wrap">
-                        <span className="text-[#16161A]/80 font-semibold">{p?.name ?? "Unknown"}</span>
+                      <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--t-muted)] mt-0.5 flex-wrap">
+                        <span className="text-[var(--t-ink)]/80 font-semibold">
+                          {p?.name ?? "Unknown"}
+                          {p?.platform && p.platform !== p.name ? ` · ${p.platform}` : ""}
+                        </span>
                         <span>·</span>
                         <span className="tabular-nums">{entry.date}</span>
                         <span>·</span>
@@ -152,11 +199,11 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
                     </span>
 
                     <div className="text-right min-w-[72px] tabular-nums">
-                      <div className="text-sm font-bold text-[#16161A]">
+                      <div className="text-sm font-bold text-[var(--t-ink)]">
                         {formatCurrency(entry.netAmount, state.settings.currency, 2)}
                       </div>
                       {entry.feeAmount > 0 && (
-                        <div className="text-[10px] text-[#787885]">
+                        <div className="text-[10px] text-[var(--t-muted)]">
                           -{formatCurrency(entry.feeAmount, state.settings.currency, 2)} fee
                         </div>
                       )}
@@ -167,7 +214,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
                         <button
                           onClick={() => setEntryStatus(entry.id, meta.next!)}
                           title={`Move to ${meta.nextLabel}`}
-                          className="h-7 px-2.5 rounded-full bg-[#EFEFF1] hover:bg-[#D4F35E] text-[10px] font-bold text-[#16161A] inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          className="h-7 px-2.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] text-[10px] font-bold text-[var(--t-ink)] inline-flex items-center gap-1 transition-colors cursor-pointer"
                         >
                           {meta.nextLabel}
                           <ArrowRight className="h-3 w-3" />
@@ -176,14 +223,14 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
                       <button
                         onClick={() => onEditLog(entry)}
                         title="Edit"
-                        className="h-7 w-7 rounded-full hover:bg-[#EFEFF1] flex items-center justify-center text-[#787885] hover:text-[#16161A] cursor-pointer"
+                        className="h-7 w-7 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => deleteEntry(entry.id)}
                         title="Delete"
-                        className="h-7 w-7 rounded-full hover:bg-red-50 flex items-center justify-center text-[#787885] hover:text-red-600 cursor-pointer"
+                        className="h-7 w-7 rounded-full hover:bg-[var(--t-danger-bg)] flex items-center justify-center text-[var(--t-muted)] hover:text-[var(--t-danger)] cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -192,7 +239,15 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog }: TasksPageProps) 
                 </div>
               );
             })}
-          </div>
+            </div>
+            <Pagination
+              page={paged.safePage}
+              totalItems={filtered.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              className="px-5 py-3.5"
+            />
+          </>
         )}
       </div>
     </div>

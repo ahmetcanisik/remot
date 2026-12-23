@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Pause, Play, Square, Trash2 } from "lucide-react";
 import { getTimerElapsedMs, useApp } from "../store/AppContext";
 import { CURRENCY_SYMBOLS, formatCurrency, formatStopwatch } from "../lib/analytics";
+import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
 export function TimerPage() {
   const {
@@ -15,9 +16,12 @@ export function TimerPage() {
   } = useApp();
 
   const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
-  const [draftPlatformId, setDraftPlatformId] = useState(() => state.platforms[0]?.id ?? "");
+  const [draftProjectId, setDraftProjectId] = useState(() => state.projects[0]?.id ?? "");
   const [draftTitle, setDraftTitle] = useState("");
-  const [draftRate, setDraftRate] = useState(() => String(state.platforms[0]?.defaultRate ?? 30));
+  const [draftRate, setDraftRate] = useState(() => String(state.projects[0]?.defaultRate ?? 30));
+  const [page, setPage] = useState(1);
+
+  const isNordic = state.settings.theme === "nordic";
 
   useEffect(() => {
     setElapsed(getTimerElapsedMs(state.timer));
@@ -27,45 +31,55 @@ export function TimerPage() {
   }, [state.timer]);
 
   useEffect(() => {
-    if (!draftPlatformId && state.platforms[0]) {
-      setDraftPlatformId(state.platforms[0].id);
-      setDraftRate(String(state.platforms[0].defaultRate));
+    if (!draftProjectId && state.projects[0]) {
+      setDraftProjectId(state.projects[0].id);
+      setDraftRate(String(state.projects[0].defaultRate));
     }
-  }, [state.platforms, draftPlatformId]);
+  }, [state.projects, draftProjectId]);
 
-  const activePlatformId = state.timer?.platformId ?? draftPlatformId;
+  const activeProjectId = state.timer?.projectId ?? draftProjectId;
   const activeTitle = state.timer?.title ?? draftTitle;
   const activeRate = state.timer ? state.timer.rate : Math.max(0, Number(draftRate) || 0);
   const liveEarn = (elapsed / 3_600_000) * activeRate;
   const sym = CURRENCY_SYMBOLS[state.settings.currency];
-  const platformMap = new Map(state.platforms.map((p) => [p.id, p]));
+  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
 
   const handleStart = () => {
-    if (!draftPlatformId) return;
-    startTimer(draftPlatformId, draftTitle.trim() || "Focus Session", Math.max(0, Number(draftRate) || 0));
+    if (!draftProjectId) return;
+    startTimer(
+      draftProjectId,
+      draftTitle.trim() || "Focus Session",
+      Math.max(0, Number(draftRate) || 0)
+    );
   };
 
-  const recent = state.entries.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
+  const recent = state.entries
+    .slice()
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const pagedRecent = paginate(recent, page, PAGE_SIZE);
 
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[#16161A] leading-tight">
+        <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[var(--t-ink)] leading-tight">
           Timer
         </h1>
-        <p className="text-xs sm:text-[13px] font-medium text-[#787885] mt-0.5">
+        <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
           Track billable hours and log directly to payouts.
         </p>
       </div>
 
-      {/* Hero Dark Timer Card */}
-      <div className="rounded-[28px] bg-[#1F1F23] text-white p-6 sm:p-8 flex flex-col gap-6">
+      {/* Hero Timer Card */}
+      <div className="rounded-[28px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 sm:p-8 flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-control)] px-3 py-1 text-[11px] font-semibold">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  state.timer?.running ? "bg-[#D4F35E] animate-pulse" : "bg-white/40"
+                  state.timer?.running
+                    ? "bg-[var(--t-hero-accent)] animate-pulse"
+                    : "bg-[var(--t-hero-muted)]"
                 }`}
               />
               {state.timer?.running ? "Running" : state.timer ? "Paused" : "Ready"}
@@ -75,14 +89,14 @@ export function TimerPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-white/5 px-6 py-4 text-right">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-white/55">
+          <div className="rounded-3xl bg-[var(--t-hero-control)] px-6 py-4 text-right">
+            <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--t-hero-muted)]">
               Live Estimate
             </div>
-            <div className="text-3xl sm:text-4xl font-bold text-[#D4F35E] tabular-nums mt-1">
+            <div className="text-3xl sm:text-4xl font-bold text-[var(--t-hero-accent)] tabular-nums mt-1">
               {formatCurrency(liveEarn, state.settings.currency, 2)}
             </div>
-            <div className="text-xs text-white/55 mt-0.5 tabular-nums">
+            <div className="text-xs text-[var(--t-hero-muted)] mt-0.5 tabular-nums">
               {sym}
               {activeRate}/hr
             </div>
@@ -91,24 +105,26 @@ export function TimerPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <select
-            value={activePlatformId}
+            value={activeProjectId}
             onChange={(e) => {
-              const p = platformMap.get(e.target.value);
+              const p = projectMap.get(e.target.value);
               if (state.timer) {
                 updateTimerMeta({
-                  platformId: e.target.value,
+                  projectId: e.target.value,
                   rate: p ? p.defaultRate : state.timer.rate,
                 });
               } else {
-                setDraftPlatformId(e.target.value);
+                setDraftProjectId(e.target.value);
                 if (p) setDraftRate(String(p.defaultRate));
               }
             }}
-            className="rounded-2xl bg-white/10 border border-white/10 px-4 py-3 text-sm font-medium text-white outline-none focus:border-[#D4F35E]"
+            className={`rounded-2xl bg-[var(--t-hero-control)] border px-4 py-3 text-sm font-medium text-[var(--t-hero-ink)] outline-none focus:border-[var(--t-hero-accent)] ${
+              isNordic ? "border-[#E4E9EE]" : "border-white/10"
+            }`}
           >
-            {state.platforms.map((p) => (
-              <option key={p.id} value={p.id} className="text-[#16161A]">
-                {p.name}
+            {state.projects.map((p) => (
+              <option key={p.id} value={p.id} className="bg-[var(--t-surface)] text-[var(--t-ink)]">
+                {p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name}
               </option>
             ))}
           </select>
@@ -120,7 +136,9 @@ export function TimerPage() {
               state.timer ? updateTimerMeta({ title: e.target.value }) : setDraftTitle(e.target.value)
             }
             placeholder="Session title..."
-            className="rounded-2xl bg-white/10 border border-white/10 px-4 py-3 text-sm font-medium text-white placeholder:text-white/40 outline-none focus:border-[#D4F35E]"
+            className={`rounded-2xl bg-[var(--t-hero-control)] border px-4 py-3 text-sm font-medium text-[var(--t-hero-ink)] placeholder:text-[var(--t-hero-muted)] outline-none focus:border-[var(--t-hero-accent)] ${
+              isNordic ? "border-[#E4E9EE]" : "border-white/10"
+            }`}
           />
 
           <input
@@ -136,7 +154,9 @@ export function TimerPage() {
               }
             }}
             placeholder={`Rate (${sym}/hr)`}
-            className="rounded-2xl bg-white/10 border border-white/10 px-4 py-3 text-sm font-medium text-white tabular-nums outline-none focus:border-[#D4F35E]"
+            className={`rounded-2xl bg-[var(--t-hero-control)] border px-4 py-3 text-sm font-medium text-[var(--t-hero-ink)] tabular-nums outline-none focus:border-[var(--t-hero-accent)] ${
+              isNordic ? "border-[#E4E9EE]" : "border-white/10"
+            }`}
           />
         </div>
 
@@ -144,8 +164,8 @@ export function TimerPage() {
           {!state.timer ? (
             <button
               onClick={handleStart}
-              disabled={!draftPlatformId}
-              className="inline-flex items-center gap-2 rounded-full bg-[#D4F35E] hover:bg-[#c8eb45] disabled:opacity-40 px-7 py-3 text-sm font-bold text-[#18181B] cursor-pointer"
+              disabled={!draftProjectId}
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 disabled:opacity-40 px-7 py-3 text-sm font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
               Start Session
@@ -155,7 +175,11 @@ export function TimerPage() {
               {state.timer.running ? (
                 <button
                   onClick={pauseTimer}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#B8B3F7] hover:bg-[#a6a0f5] px-6 py-3 text-sm font-bold text-[#18181B] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
+                  style={{
+                    backgroundColor: isNordic ? "#EEF3FE" : "#B8B3F7",
+                    color: isNordic ? "#2F6FED" : "#18181B",
+                  }}
                 >
                   <Pause className="h-4 w-4 fill-current" />
                   Pause
@@ -163,7 +187,7 @@ export function TimerPage() {
               ) : (
                 <button
                   onClick={resumeTimer}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#D4F35E] hover:bg-[#c8eb45] px-6 py-3 text-sm font-bold text-[#18181B] cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 px-6 py-3 text-sm font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   Resume
@@ -172,7 +196,11 @@ export function TimerPage() {
 
               <button
                 onClick={stopAndSaveTimer}
-                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-[#EFEFF1] px-6 py-3 text-sm font-bold text-[#18181B] cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
+                style={{
+                  backgroundColor: isNordic ? "#16212C" : "#FFFFFF",
+                  color: isNordic ? "#FFFFFF" : "#18181B",
+                }}
               >
                 <Square className="h-4 w-4 fill-current" />
                 Stop & Log
@@ -180,7 +208,7 @@ export function TimerPage() {
 
               <button
                 onClick={discardTimer}
-                className="inline-flex items-center gap-2 rounded-full bg-white/10 hover:bg-red-500/20 px-4 py-3 text-sm font-semibold text-white/80 hover:text-red-300 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-control)] hover:bg-[var(--t-danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--t-hero-muted)] hover:text-[var(--t-danger)] cursor-pointer"
               >
                 <Trash2 className="h-4 w-4" />
                 Discard
@@ -191,26 +219,49 @@ export function TimerPage() {
       </div>
 
       {/* Recent Sessions */}
-      <div className="rounded-[24px] bg-white p-5">
-        <h2 className="text-[15px] font-bold text-[#16161A] mb-3">Recent Sessions</h2>
-        <div className="divide-y divide-[#EFEFF1]">
-          {recent.map((e) => (
-            <div key={e.id} className="flex items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <div className="text-sm font-semibold text-[#16161A] truncate">{e.title}</div>
-                <div className="text-[11px] text-[#787885]">
-                  {platformMap.get(e.platformId)?.name ?? "Unknown"} · {e.date}
+      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5">
+        <h2 className="text-[15px] font-bold text-[var(--t-ink)] mb-3">Recent Sessions</h2>
+        {recent.length === 0 ? (
+          <div className="py-8 text-center text-xs font-medium text-[var(--t-muted)]">
+            No sessions recorded yet.
+          </div>
+        ) : (
+          <>
+            <div className="divide-y divide-[var(--t-divider)]">
+              {pagedRecent.items.map((e) => (
+              <div key={e.id} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[var(--t-ink)] truncate">{e.title}</div>
+                  <div className="text-[11px] text-[var(--t-muted)]">
+                    {(() => {
+                      const p = projectMap.get(e.projectId);
+                      return p
+                        ? p.platform && p.platform !== p.name
+                          ? `${p.name} (${p.platform})`
+                          : p.name
+                        : "Unknown";
+                    })()}{" "}
+                    · {e.date}
+                  </div>
+                </div>
+                <div className="text-right tabular-nums shrink-0">
+                  <div className="text-sm font-bold text-[var(--t-ink)]">
+                    {formatCurrency(e.netAmount, state.settings.currency, 2)}
+                  </div>
+                  <div className="text-[11px] text-[var(--t-muted)]">{e.hours.toFixed(2)}h</div>
                 </div>
               </div>
-              <div className="text-right tabular-nums shrink-0">
-                <div className="text-sm font-bold text-[#16161A]">
-                  {formatCurrency(e.netAmount, state.settings.currency, 2)}
-                </div>
-                <div className="text-[11px] text-[#787885]">{e.hours.toFixed(2)}h</div>
-              </div>
+            ))}
             </div>
-          ))}
-        </div>
+            <Pagination
+              page={pagedRecent.safePage}
+              totalItems={recent.length}
+              pageSize={PAGE_SIZE}
+              onPageChange={setPage}
+              className="mt-2 pt-3.5"
+            />
+          </>
+        )}
       </div>
     </div>
   );

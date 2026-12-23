@@ -1,6 +1,6 @@
 # Progress — remot
 
-Remote work & multi-platform earnings tracker (`0.0.1` -> `1.0.0`).
+Remote work & multi-platform earnings tracker (`0.0.1` -> `1.1.0`).
 Active development branch: `dev` | Production release branch: `main`.
 
 ## Milestones
@@ -15,13 +15,49 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M8 (`v0.7.0`)** — Tauri v2 integration for Linux desktop & Android native builds + app icons.
 - [x] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
 - [x] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
+- [x] **M11 (`v1.1.0`)** — Accounts & Neon Postgres cloud sync, Google OAuth, AI chat/import & history, Dark Mode & Nordic Calm themes, Projects refactor, and refreshed brand/icons.
 
 ## Changelog
 
+### `v1.1.0`
+- Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.
+- Added pure-TS earnings file parser (`.csv`, `.xlsx`, `.xml`, `.json`, `.pdf`) and multi-provider AI client (`OpenAI`, `Anthropic`, `Google Gemini`, `OpenRouter`, `Ollama`, `Custom`) supporting both AI Earnings Import (with editable review table & atomic platform/entry import) and the top-of-screen AI Chat Bar on Overview.
+- Added dual theme system (`Obsidian Lime` & `Nordic Calm`) via semantic CSS variables in `src/index.css`, theme-aware charts and shell, and a **Themes** section in Settings.
+- Simplified web version card to display version info only (disabled update checks and install banners on `web` while preserving Desktop & Android updaters).
+- Hardened AI extraction & chat system prompts in `src/lib/ai.ts`, added reasoning-model (`gpt-5`/`o1`/`o3`/`o4`) compatibility + `json_object` mode, updated OpenRouter presets, and gated OpenRouter `file` PDF blocks to native-PDF models to avoid `$0.002/page` OCR parser surcharges on text-only models. Benchmark (`7/7` across all 4 models): `google/gemini-2.5-flash-lite` won overall (`1210 ms` avg, `$0.119 / 1,000 req` incl. native PDF).
+- Designed new minimalist `r.` squircle logo (`src/components/brand/RemotLogo.tsx`, `src-tauri/icons/app-icon.svg`, and `index.html` favicon).
+- Added dedicated `Chat` tab (`src/pages/ChatPage.tsx`) and converted Overview's top `AiChatBar` into a fixed-height single-row launcher to eliminate layout shifts.
+- Made desktop sidebar fixed (`md:h-screen`), collapsible to icon-only mode (`localStorage`-persisted), and updated sidebar badges to dismiss immediately when clicking their tab.
+- Streamlined Settings → **Data** to `Format` (`JSON`, `CSV`, `XML`, `XLSX`, `PDF`), `Export`, `Import`, and two-step `Reset` with pure-TS XML, XLSX, and PDF exporters in `src/lib/analytics.ts`.
+- Added local-first User Account System with zero new dependencies: mandatory account sign-in/sign-up (no guest mode, no legacy workspace signup alert), PBKDF2-HMAC-SHA256 password hashing (+ pure-TS iterative SHA-256 fallback), offline recovery codes with rotation & copy/download, isolated per-account workspaces (`remot_state_v1_acc_<id>`), lock screen, quick account switcher in desktop/mobile header menus, SetupWizard greeting/sign-out, and Settings **Account** & **Security** panels (profile/avatar color edit, password change, recovery code regeneration, password-confirmed account deletion).
+- Provisioned free **Neon Postgres** (`remot-db`) on Vercel (`fvuars-projects/reap`) with generated `JWT_SECRET` and `APP_ENCRYPTION_KEY`, applied 8-table schema (`users`, `sessions`, `oauth_states`, `platforms`, `work_entries`, `user_settings`, `rate_limits`, `audit_logs`) via `scripts/migrate-db.mjs`.
+- Built single-function hardened Vercel API Middleware (`api/index.ts`, `api/_lib/*`) with scrypt password/recovery hashing, HS256 JWT access tokens (`15m`, in-memory), rotating refresh tokens with reuse detection, `HttpOnly; Secure; SameSite=Strict` cookies (Web) and Bearer/refresh tokens (Desktop/Android), strict CORS allowlist, DB sliding-window rate limiting, progressive lockout, audit logging, server-side financial recomputation, and `ai.apiKey` strictly kept local-only on device.
+- Added **Google OAuth 2.0 + OIDC** (`Continue with Google`) supporting Web redirect + Desktop/Android Tauri system-browser polling with PKCE, nonce, and RS256 JWKS verification, plus a **strictly local-dev-only Admin Account** (`admin@remot.local` / `Admin1234!`, 100% tree-shaken from production `dist/` and disabled outside `REMOT_LOCAL_DEV=1` + `localhost`).
+- Upgraded `AuthContext`, `AppContext`, `AuthPage`, `LockScreen`, `AppShell`, and `SettingsPage` with offline-first cloud sync, sync status dot, and **Active Sessions** management (revoke device / sign out others).
+- Consolidated production domain exclusively to `https://remot-app.vercel.app` (removed `reap-chi.vercel.app` from CORS allowlist, docs, and OAuth origin check), hardened OAuth `clientOrigin` against open redirects, and added public `/privacy` and `/terms` pages (`src/pages/LegalPage.tsx`) linked from `AuthPage` and `SettingsPage`.
+- Added **Dark Mode** (`dark`) as a third theme across `src/index.css`, `SettingsPage`, `SetupWizard`, SVG charts, `AppContext`, `Auth`, and API workspace validation.
+- Regenerated all Tauri desktop, iOS, and Android launcher icons from `src-tauri/icons/app-icon.svg` via `npx tauri icon` and removed old icon assets.
+- Added modern animated logo loading screen (`src/components/brand/LoadingScreen.tsx`, `RemotLogo` `animated` mode, and `index.html` cold-start splash).
+- Removed `Lock` and `Sign Out` buttons from Settings Account header (still available in the account menu) and moved `Delete Account` to the bottom of `SettingsPage`; synced `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to Vercel environments.
+- Set default AI provider/model to Google Gemini (`gemini-2.5-flash-lite`), removed the top-right `Import` button from `ChatPage` (composer attachment and drag-and-drop retained), added a grouped model `<select>` dropdown in the Chat header, and added persistent per-account chat history (`New Chat`, select, inline rename, delete) with collapsible desktop sidebar and mobile drawer.
+- Renamed `Platforms` to `Projects` across UI, store, types, seed presets, and API (`ProjectsPage`, `ProjectModal`, `platform` field on `Project` + `ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform` migration), and added reusable `Pagination` (`src/components/ui/Pagination.tsx`) for paginated lists.
+
+### `v1.0.0` (Docs)
+- Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).
+- Added end-user `README.md` with install, auto-update, backup, and local development guides.
+
 ### `v1.0.0`
 - Configured GitHub Actions release workflow (`.github/workflows/release.yml`) triggered on `main`: commit-based release notes, signed Linux `.AppImage`/`.deb`, signed Android `.apk`, `latest.json`, and `android-latest.json`.
-- Deployed web app to Vercel (`https://reap-chi.vercel.app` / `https://remot-app.vercel.app`).
-- Reached `v1.0.0` production release across Web, Linux Desktop, and Android.
+- Fixed Android SDK setup (preinstalled `sdkmanager`) and `gh release` `--repo`/`--target` flags; workflow run `51334517573` passed green across `prepare`, `build-linux`, `build-android`, and `publish-release`.
+- Published GitHub Release: https://github.com/ahmetcanisik/remot/releases/tag/v1.0.0
+  - `remot_1.0.0_amd64.AppImage` (80.17 MiB)
+  - `remot_1.0.0_amd64.AppImage.sig` (436 B)
+  - `remot_1.0.0_amd64.deb` (5.78 MiB)
+  - `remot_1.0.0_arm64.apk` (11.12 MiB)
+  - `latest.json` (1.08 KiB)
+  - `android-latest.json` (692 B)
+- Deployed web app to Vercel (HTTP `200 OK`): https://reap-chi.vercel.app and https://remot-app.vercel.app (`reap.vercel.app` and `remote-work.vercel.app` were already claimed on Vercel).
+- Repository: https://github.com/ahmetcanisik/remot (active branch `dev`, production branch `main`).
 
 ### `v0.8.0`
 - Added Tauri v2 desktop (`linux`) and Android (`aarch64-linux-android`) native projects with generated icons and cfg-gated desktop plugins.
