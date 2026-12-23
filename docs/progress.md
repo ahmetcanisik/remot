@@ -12,11 +12,18 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M5 (`v0.4.0`)** — Platforms & sectors CRUD, presets, external portal links.
 - [x] **M6 (`v0.5.0`)** — Tasks / work logs manager & Payout ledger with CSV export.
 - [x] **M7 (`v0.6.0`)** — Live session timer (synced with sidebar), Analytics breakdown & Settings view.
-- [ ] **M8 (`v0.7.0`)** — Tauri v2 integration for Linux desktop & Android native builds + app icons.
-- [ ] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
+- [x] **M8 (`v0.7.0`)** — Tauri v2 integration for Linux desktop & Android native builds + app icons.
+- [x] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
 - [ ] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
 
 ## Changelog
+
+### `v0.8.0`
+- Added Tauri v2 desktop (`linux`) and Android (`aarch64-linux-android`) native projects with generated icons and cfg-gated desktop plugins.
+- Configured env-driven Android release signing in `src-tauri/gen/android/app/build.gradle.kts` (`compileSdk = 37`, `targetSdk = 37`).
+- Built Desktop (`tauri-plugin-updater` + `relaunch`) and Android/Web (`android-latest.json` + GitHub API fallback) auto-updater wired into Settings, header bell, and sidebar lime card.
+- Generated signing keys outside repo (`~/.config/remot-keys/`), injected updater pubkey, and uploaded GitHub Actions secrets.
+- Verified `npm run typecheck`, `npm run build`, `cargo check` (Linux), and `cargo check --target aarch64-linux-android`.
 
 ### `v0.6.0`
 - Built responsive AppShell matching `example.webp` (dark sidebar, lime timer/update card, rounded light canvas, mobile bottom bar).

@@ -1,11 +1,14 @@
 import { useRef, useState } from "react";
-import { Download, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
+import { Download, ExternalLink, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import type { CurrencyCode } from "../types";
 import { useApp } from "../store/AppContext";
+import { useUpdater } from "../store/UpdaterContext";
 import { downloadTextFile, entriesToCsv } from "../lib/analytics";
+import { openExternalUrl, RELEASES_URL } from "../lib/updater";
 
 export function SettingsPage() {
   const { state, updateSettings, importJson, loadSampleData, clearAllData } = useApp();
+  const updater = useUpdater();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -126,20 +129,77 @@ export function SettingsPage() {
         </div>
       </div>
 
-      {/* App Version */}
-      <div className="rounded-[24px] bg-[#1F1F23] text-white p-6 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-white/60 uppercase">Version</div>
-          <div className="text-2xl font-bold mt-1 tabular-nums">v{__APP_VERSION__}</div>
-          <div className="text-xs text-white/55 mt-0.5">Auto-update checks run automatically.</div>
+      {/* App Version & Updates */}
+      <div className="rounded-[24px] bg-[#1F1F23] text-white p-6 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-white/60 uppercase">Version</span>
+              <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold uppercase text-white/80">
+                {updater.platform}
+              </span>
+            </div>
+            <div className="text-2xl font-bold mt-1 tabular-nums">v{updater.currentVersion}</div>
+            <div className="text-xs text-white/60 mt-0.5">
+              {updater.status === "checking" && "Checking GitHub Releases..."}
+              {updater.status === "up_to_date" && "You are on the latest version."}
+              {updater.status === "available" &&
+                updater.updateInfo &&
+                `v${updater.updateInfo.version} is available.`}
+              {updater.status === "downloading" &&
+                `Downloading update (${Math.round(updater.progress)}%)...`}
+              {updater.status === "ready" && "Restarting to apply update..."}
+              {updater.status === "error" && (updater.error ?? "Update check failed.")}
+              {updater.status === "idle" && "Auto-checks run from GitHub Releases."}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => void updater.checkNow(false)}
+              disabled={updater.status === "checking" || updater.status === "downloading"}
+              className="inline-flex items-center gap-2 rounded-full bg-white/10 hover:bg-white/20 disabled:opacity-50 px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${updater.status === "checking" ? "animate-spin" : ""}`}
+              />
+              Check Updates
+            </button>
+
+            {updater.status === "available" && (
+              <button
+                onClick={() => void updater.installNow()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#D4F35E] hover:bg-[#c8eb45] px-5 py-2.5 text-xs font-bold text-[#18181B] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                {updater.platform === "android" ? "Download APK" : "Update Now"}
+              </button>
+            )}
+
+            <button
+              onClick={() => void openExternalUrl(RELEASES_URL)}
+              title="GitHub Releases"
+              className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
-        <button
-          disabled
-          className="inline-flex items-center gap-2 rounded-full bg-white/10 px-5 py-2.5 text-xs font-semibold text-white/70"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Check Updates
-        </button>
+
+        {updater.status === "downloading" && (
+          <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#D4F35E] transition-all duration-200"
+              style={{ width: `${Math.max(4, Math.round(updater.progress))}%` }}
+            />
+          </div>
+        )}
+
+        {updater.updateInfo?.notes && updater.status === "available" && (
+          <pre className="rounded-2xl bg-white/5 p-3.5 text-[11px] text-white/75 whitespace-pre-wrap font-sans max-h-36 overflow-y-auto">
+            {updater.updateInfo.notes}
+          </pre>
+        )}
       </div>
 
       {/* Data Management */}

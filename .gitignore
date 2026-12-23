@@ -13,3 +13,4 @@ example.webp
 *.key
 .env
 .env.*
+.env*

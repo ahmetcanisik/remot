@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { NavTab, WorkEntry } from "./types";
 import { AppProvider } from "./store/AppContext";
+import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
+import { openExternalUrl } from "./lib/updater";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
 import { PlatformsPage } from "./pages/PlatformsPage";
@@ -16,10 +18,7 @@ function RemotApp() {
   const [searchQuery, setSearchQuery] = useState("");
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
-
-  const openExternal = (url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer");
-  };
+  const updater = useUpdater();
 
   return (
     <>
@@ -28,6 +27,16 @@ function RemotApp() {
         onSelectTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        update={{
+          availableVersion:
+            updater.status === "available" || updater.status === "downloading"
+              ? updater.updateInfo?.version
+              : null,
+          progress: updater.progress,
+          status: updater.status,
+          onInstall: () => void updater.installNow(),
+          onCheck: () => void updater.checkNow(false),
+        }}
       >
         {activeTab === "overview" && (
           <OverviewPage
@@ -40,7 +49,10 @@ function RemotApp() {
           />
         )}
         {activeTab === "platforms" && (
-          <PlatformsPage searchQuery={searchQuery} onOpenExternal={openExternal} />
+          <PlatformsPage
+            searchQuery={searchQuery}
+            onOpenExternal={(url) => void openExternalUrl(url)}
+          />
         )}
         {activeTab === "tasks" && (
           <TasksPage
@@ -76,7 +88,9 @@ function RemotApp() {
 export default function App() {
   return (
     <AppProvider>
-      <RemotApp />
+      <UpdaterProvider>
+        <RemotApp />
+      </UpdaterProvider>
     </AppProvider>
   );
 }
