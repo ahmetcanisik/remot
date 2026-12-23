@@ -1,6 +1,6 @@
 # Progress — remot
 
-Remote work & multi-platform earnings tracker (`0.0.1` -> `1.0.0`).
+Remote work & multi-platform earnings tracker (`0.0.1` -> `1.1.0`).
 Active development branch: `dev` | Production release branch: `main`.
 
 ## Milestones
@@ -15,10 +15,11 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M8 (`v0.7.0`)** — Tauri v2 integration for Linux desktop & Android native builds + app icons.
 - [x] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
 - [x] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
+- [x] **M11 (`v1.1.0`)** — Accounts & Neon Postgres cloud sync, Google OAuth, AI chat/import & history, Dark Mode & Nordic Calm themes, Projects refactor, and refreshed brand/icons.
 
 ## Changelog
 
-### Unreleased (`dev`)
+### `v1.1.0`
 - Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.
 - Added pure-TS earnings file parser (`.csv`, `.xlsx`, `.xml`, `.json`, `.pdf`) and multi-provider AI client (`OpenAI`, `Anthropic`, `Google Gemini`, `OpenRouter`, `Ollama`, `Custom`) supporting both AI Earnings Import (with editable review table & atomic platform/entry import) and the top-of-screen AI Chat Bar on Overview.
 - Added dual theme system (`Obsidian Lime` & `Nordic Calm`) via semantic CSS variables in `src/index.css`, theme-aware charts and shell, and a **Themes** section in Settings.
