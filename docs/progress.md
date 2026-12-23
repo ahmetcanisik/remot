@@ -18,6 +18,10 @@ Active development branch: `dev` | Production release branch: `main`.
 
 ## Changelog
 
+### `v1.0.0` (Docs)
+- Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).
+- Added end-user `README.md` with install, auto-update, backup, and local development guides.
+
 ### `v1.0.0`
 - Configured GitHub Actions release workflow (`.github/workflows/release.yml`) triggered on `main`: commit-based release notes, signed Linux `.AppImage`/`.deb`, signed Android `.apk`, `latest.json`, and `android-latest.json`.
 - Fixed Android SDK setup (preinstalled `sdkmanager`) and `gh release` `--repo`/`--target` flags; workflow run `51334517573` passed green across `prepare`, `build-linux`, `build-android`, and `publish-release`.
