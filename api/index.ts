@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { applySecurityHeaders, getRequestBaseUrl, sendError, sendJson } from "./_lib/security.ts";
-import { handleAuthRoute } from "./_lib/routes/auth.ts";
-import { handleAccountRoute } from "./_lib/routes/account.ts";
-import { handleWorkspaceRoute } from "./_lib/routes/workspace.ts";
+import { applySecurityHeaders, getRequestBaseUrl, sendError, sendJson } from "./_lib/security.js";
+import { handleAuthRoute } from "./_lib/routes/auth.js";
+import { handleAccountRoute } from "./_lib/routes/account.js";
+import { handleWorkspaceRoute } from "./_lib/routes/workspace.js";
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   applySecurityHeaders(req, res);

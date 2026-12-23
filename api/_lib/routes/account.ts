@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { getDb } from "../db.ts";
+import { getDb } from "../db.js";
 import {
   generateRecoveryCode,
   hashSecret,
   normalizeRecoveryCode,
   verifySecret,
-} from "../crypto.ts";
+} from "../crypto.js";
 import {
   clearRefreshCookie,
   enforceActiveSession,
@@ -14,7 +14,7 @@ import {
   requireAuth,
   sendError,
   sendJson,
-} from "../security.ts";
+} from "../security.js";
 import {
   isValidEmail,
   isValidPassword,
@@ -22,8 +22,8 @@ import {
   normalizeName,
   sanitizeAvatarColor,
   VALID_AVATAR_COLORS,
-} from "../validation.ts";
-import { formatUser, type DbUserRow } from "./auth.ts";
+} from "../validation.js";
+import { formatUser, type DbUserRow } from "./auth.js";
 
 export async function handleAccountRoute(
   req: IncomingMessage,

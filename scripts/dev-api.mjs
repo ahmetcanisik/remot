@@ -1,6 +1,8 @@
 import { createServer } from "node:http";
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { registerHooks } from "node:module";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 function loadEnvFile(filePath) {
   if (!existsSync(filePath)) return;
@@ -31,6 +33,26 @@ loadEnvFile(resolve(".env"));
 if (!process.env.VERCEL_ENV && process.env.NODE_ENV !== "production") {
   process.env.REMOT_LOCAL_DEV = "1";
 }
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      (specifier.startsWith("./") || specifier.startsWith("../")) &&
+      specifier.endsWith(".js") &&
+      context.parentURL?.startsWith("file:")
+    ) {
+      const parentDir = dirname(fileURLToPath(context.parentURL));
+      const jsPath = resolve(parentDir, specifier);
+      if (!existsSync(jsPath)) {
+        const tsPath = jsPath.slice(0, -3) + ".ts";
+        if (existsSync(tsPath)) {
+          return nextResolve(pathToFileURL(tsPath).href, context);
+        }
+      }
+    }
+    return nextResolve(specifier, context);
+  },
+});
 
 const { default: handler } = await import("../api/index.ts");
 
