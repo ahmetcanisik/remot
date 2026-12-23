@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Layers,
+  LogOut,
   Palette,
   Pencil,
   Plus,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import { PLATFORM_COLORS, type AiProviderId, type Platform } from "../../types";
 import { useApp } from "../../store/AppContext";
+import { useAuth } from "../../store/AuthContext";
 import { PLATFORM_PRESETS, type PlatformPreset } from "../../data/seed";
 import { AI_PROVIDERS, getProviderMeta } from "../../lib/ai";
 import { PlatformModal } from "../modals/PlatformModal";
@@ -31,7 +33,9 @@ const STEPS = [
 
 export function SetupWizard() {
   const { state, addPlatform, deletePlatform, updateSettings, completeSetup } = useApp();
+  const { currentUser, isGuest, signOut } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const firstName = currentUser?.name?.trim().split(/\s+/)[0] || "";
   const [showKey, setShowKey] = useState(false);
   const [presetQuery, setPresetQuery] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -96,32 +100,42 @@ export function SetupWizard() {
     <div className="min-h-screen bg-[var(--t-canvas)] text-[var(--t-ink)] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-[600px] flex flex-col gap-5">
         {/* Step Indicator */}
-        <div className="flex items-center justify-center gap-2">
-          {STEPS.map((s, idx) => {
-            const done = step > s.id;
-            const active = step === s.id;
-            return (
-              <div key={s.id} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(s.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                    active
-                      ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)]"
-                      : done
-                      ? "bg-[var(--t-accent-soft)] text-[var(--t-accent-soft-ink)]"
-                      : "bg-[var(--t-surface)] text-[var(--t-muted)] border border-[var(--t-border)]"
-                  }`}
-                >
-                  <span className="tabular-nums">{done ? <Check className="h-3 w-3" /> : s.id}</span>
-                  <span className="hidden sm:inline">{s.label}</span>
-                </button>
-                {idx < STEPS.length - 1 && (
-                  <span className="h-px w-4 bg-[var(--t-border)]" />
-                )}
-              </div>
-            );
-          })}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 mx-auto">
+            {STEPS.map((s, idx) => {
+              const done = step > s.id;
+              const active = step === s.id;
+              return (
+                <div key={s.id} className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStep(s.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)]"
+                        : done
+                        ? "bg-[var(--t-accent-soft)] text-[var(--t-accent-soft-ink)]"
+                        : "bg-[var(--t-surface)] text-[var(--t-muted)] border border-[var(--t-border)]"
+                    }`}
+                  >
+                    <span className="tabular-nums">{done ? <Check className="h-3 w-3" /> : s.id}</span>
+                    <span className="hidden sm:inline">{s.label}</span>
+                  </button>
+                  {idx < STEPS.length - 1 && (
+                    <span className="h-px w-4 bg-[var(--t-border)]" />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => signOut()}
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-[var(--t-muted)] hover:text-[var(--t-ink)] hover:bg-[var(--t-surface)] cursor-pointer shrink-0"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">{isGuest ? "Sign In" : "Sign Out"}</span>
+          </button>
         </div>
 
         {/* Main Card */}
@@ -133,7 +147,7 @@ export function SetupWizard() {
                 <RemotLogo theme={state.settings.theme} size={42} />
                 <div>
                   <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-[var(--t-ink)] leading-tight">
-                    Welcome to remot
+                    {firstName ? `Welcome, ${firstName}` : "Welcome to remot"}
                   </h1>
                   <p className="text-sm font-medium text-[var(--t-muted)] mt-1">
                     Set up your workspace in 3 quick steps.

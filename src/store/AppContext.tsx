@@ -10,8 +10,8 @@ import type {
   WorkStatus,
 } from "../types";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PLATFORM_PRESETS } from "../data/seed";
+import { LEGACY_STATE_KEY, saveLastTheme } from "../lib/auth";
 
-const STORAGE_KEY = "remot_state_v1";
 const COLOR_CYCLE: PlatformColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
 
 type Action =
@@ -195,19 +195,32 @@ function normalizeState(raw: Partial<AppState>, fallbackSetupCompleted: boolean)
   };
 }
 
-function loadInitialState(): AppState {
+function loadInitialState(
+  storageKey: string,
+  accountProfile?: { name: string; email: string } | null
+): AppState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppState>;
       if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
-        return normalizeState(parsed, false);
+        const normalized = normalizeState(parsed, false);
+        if (accountProfile) {
+          normalized.settings.name = accountProfile.name;
+          normalized.settings.email = accountProfile.email;
+        }
+        return normalized;
       }
     }
   } catch {
     // Fallback to empty state for first launch
   }
-  return createEmptyState();
+  const empty = createEmptyState();
+  if (accountProfile) {
+    empty.settings.name = accountProfile.name;
+    empty.settings.email = accountProfile.email;
+  }
+  return empty;
 }
 
 export function getTimerElapsedMs(timer: ActiveTimer | null): number {
@@ -241,25 +254,53 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | null>(null);
 
-export function AppProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, loadInitialState);
+interface AppProviderProps {
+  children: React.ReactNode;
+  storageKey?: string;
+  accountProfile?: { name: string; email: string } | null;
+}
+
+export function AppProvider({
+  children,
+  storageKey = LEGACY_STATE_KEY,
+  accountProfile = null,
+}: AppProviderProps) {
+  const [state, dispatch] = useReducer(
+    reducer,
+    undefined,
+    () => loadInitialState(storageKey, accountProfile)
+  );
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(storageKey, JSON.stringify(state));
     } catch {
       // Ignore storage quota errors
     }
-  }, [state]);
+  }, [state, storageKey]);
 
   useEffect(() => {
     const theme = state.settings.theme === "nordic" ? "nordic" : "obsidian";
     document.documentElement.dataset.theme = theme;
+    saveLastTheme(theme);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
       meta.setAttribute("content", theme === "nordic" ? "#F6F8FA" : "#18181B");
     }
   }, [state.settings.theme]);
+
+  useEffect(() => {
+    if (!accountProfile) return;
+    if (
+      state.settings.name !== accountProfile.name ||
+      state.settings.email !== accountProfile.email
+    ) {
+      dispatch({
+        type: "UPDATE_SETTINGS",
+        payload: { name: accountProfile.name, email: accountProfile.email },
+      });
+    }
+  }, [accountProfile?.name, accountProfile?.email, state.settings.name, state.settings.email]);
 
   const stopAndSaveTimer = () => {
     if (!state.timer) return;
@@ -359,13 +400,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const parsed = JSON.parse(jsonText) as Partial<AppState>;
       if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
-        dispatch({ type: "REPLACE_STATE", payload: normalizeState({ ...parsed, timer: null }, true) });
+        const next = normalizeState({ ...parsed, timer: null }, true);
+        if (accountProfile) {
+          next.settings.name = accountProfile.name;
+          next.settings.email = accountProfile.email;
+        }
+        dispatch({ type: "REPLACE_STATE", payload: next });
         return true;
       }
       return false;
     } catch {
       return false;
     }
+  };
+
+  const clearAllData = () => {
+    const empty = createEmptyState();
+    if (accountProfile) {
+      empty.settings.name = accountProfile.name;
+      empty.settings.email = accountProfile.email;
+    }
+    dispatch({ type: "REPLACE_STATE", payload: empty });
   };
 
   const value: AppContextValue = {
@@ -389,7 +444,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     importExtractedData,
     importJson,
     loadSampleData: () => dispatch({ type: "REPLACE_STATE", payload: createSeedState() }),
-    clearAllData: () => dispatch({ type: "REPLACE_STATE", payload: createEmptyState() }),
+    clearAllData,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

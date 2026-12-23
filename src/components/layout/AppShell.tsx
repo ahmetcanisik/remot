@@ -7,6 +7,8 @@ import {
   Layers,
   LayoutGrid,
   ListChecks,
+  Lock,
+  LogOut,
   MessageSquare,
   MoreHorizontal,
   PanelLeftClose,
@@ -16,10 +18,13 @@ import {
   Search,
   Settings,
   Square,
+  UserPlus,
   Wallet,
 } from "lucide-react";
-import type { NavTab } from "../../types";
+import { AVATAR_COLORS, type NavTab } from "../../types";
 import { getTimerElapsedMs, useApp } from "../../store/AppContext";
+import { useAuth } from "../../store/AuthContext";
+import { getInitials, getSeenBadgesStorageKey } from "../../lib/auth";
 import { formatStopwatch } from "../../lib/analytics";
 import { RemotLogo } from "../brand/RemotLogo";
 
@@ -38,10 +43,10 @@ interface AppShellProps {
   onSearchChange: (q: string) => void;
   children: React.ReactNode;
   update?: UpdateBannerProps;
+  onOpenUpgradeModal?: () => void;
 }
 
 const SIDEBAR_COLLAPSED_KEY = "remot_sidebar_collapsed";
-const SEEN_BADGES_KEY = "remot_seen_badges_v1";
 
 type BadgeTab = "platforms" | "tasks" | "payouts";
 type SeenBadgeMap = Partial<Record<BadgeTab, number>>;
@@ -54,9 +59,9 @@ function loadSidebarCollapsed(): boolean {
   }
 }
 
-function loadSeenBadges(): SeenBadgeMap {
+function loadSeenBadges(storageKey: string): SeenBadgeMap {
   try {
-    const raw = localStorage.getItem(SEEN_BADGES_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as SeenBadgeMap;
     return parsed && typeof parsed === "object" ? parsed : {};
@@ -72,14 +77,22 @@ export function AppShell({
   onSearchChange,
   children,
   update,
+  onOpenUpgradeModal,
 }: AppShellProps) {
   const { state, stopAndSaveTimer } = useApp();
+  const { accounts, currentUser, isGuest, lockWorkspace, signOut } = useAuth();
+  const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? null);
   const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
   const [bellOpen, setBellOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
-  const [seenBadges, setSeenBadges] = useState<SeenBadgeMap>(loadSeenBadges);
+  const [seenBadges, setSeenBadges] = useState<SeenBadgeMap>(() => loadSeenBadges(seenBadgesKey));
+
+  useEffect(() => {
+    setSeenBadges(loadSeenBadges(seenBadgesKey));
+  }, [seenBadgesKey]);
 
   useEffect(() => {
     setElapsed(getTimerElapsedMs(state.timer));
@@ -130,7 +143,7 @@ export function AppShell({
       });
       if (changed) {
         try {
-          localStorage.setItem(SEEN_BADGES_KEY, JSON.stringify(next));
+          localStorage.setItem(seenBadgesKey, JSON.stringify(next));
         } catch {
           // ignore
         }
@@ -138,14 +151,14 @@ export function AppShell({
       }
       return prev;
     });
-  }, [activeTab, rawCounts]);
+  }, [activeTab, rawCounts, seenBadgesKey]);
 
   const handleSelectTab = (tab: NavTab) => {
     if (tab === "platforms" || tab === "tasks" || tab === "payouts") {
       setSeenBadges((prev) => {
         const next: SeenBadgeMap = { ...prev, [tab]: rawCounts[tab] };
         try {
-          localStorage.setItem(SEEN_BADGES_KEY, JSON.stringify(next));
+          localStorage.setItem(seenBadgesKey, JSON.stringify(next));
         } catch {
           // ignore
         }
@@ -187,17 +200,160 @@ export function AppShell({
     { id: "settings", label: "Settings", icon: <Settings className="h-[18px] w-[18px] shrink-0" /> },
   ];
 
-  const initials = state.settings.name
-    .split(" ")
-    .filter(Boolean)
-    .map((p) => p[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+  const displayName = currentUser?.name ?? state.settings.name;
+  const displayEmail = currentUser?.email ?? state.settings.email;
+  const initials = getInitials(displayName);
+  const avatarStyle = currentUser
+    ? {
+        backgroundColor: (AVATAR_COLORS[currentUser.avatarColor] ?? AVATAR_COLORS.obsidian).hex,
+        color: (AVATAR_COLORS[currentUser.avatarColor] ?? AVATAR_COLORS.obsidian).ink,
+      }
+    : undefined;
+  const otherAccounts = accounts.filter((a) => a.id !== currentUser?.id);
 
   const timerPlatform = state.platforms.find((p) => p.id === state.timer?.platformId);
   const bellCount = pendingPayoutsCount + (update?.availableVersion ? 1 : 0);
   const isNordic = state.settings.theme === "nordic";
+
+  const renderAccountPopover = (alignClass: string) => (
+    <>
+      <div className="fixed inset-0 z-30" onClick={() => setAccountMenuOpen(false)} />
+      <div
+        className={`absolute ${alignClass} mt-2 z-40 w-64 rounded-[20px] bg-[var(--t-surface)] p-3 shadow-xl border border-[var(--t-border)] flex flex-col gap-2 text-[var(--t-ink)]`}
+      >
+        <div className="flex items-center gap-2.5 px-2 py-1.5 border-b border-[var(--t-divider)] pb-2.5">
+          <div
+            className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${
+              currentUser ? "" : "bg-[var(--t-primary)] text-[var(--t-primary-ink)]"
+            }`}
+            style={avatarStyle}
+          >
+            {initials}
+          </div>
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-[var(--t-ink)] truncate">
+                {displayName}
+              </span>
+              {isGuest && (
+                <span className="rounded-full bg-[var(--t-passive-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--t-passive)] shrink-0">
+                  Guest
+                </span>
+              )}
+            </div>
+            <div className="text-[11px] text-[var(--t-muted)] truncate">{displayEmail}</div>
+          </div>
+        </div>
+
+        {isGuest ? (
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                onOpenUpgradeModal?.();
+              }}
+              className="flex items-center gap-2.5 rounded-xl bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-3 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Create Account
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                signOut();
+              }}
+              className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign In
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                handleSelectTab("settings");
+              }}
+              className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+            >
+              <Settings className="h-3.5 w-3.5 text-[var(--t-muted)]" />
+              Account Settings
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                lockWorkspace();
+              }}
+              className="flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+            >
+              <Lock className="h-3.5 w-3.5 text-[var(--t-muted)]" />
+              Lock Workspace
+            </button>
+
+            {otherAccounts.length > 0 && (
+              <div className="border-t border-[var(--t-divider)] pt-1.5 mt-1 flex flex-col gap-1">
+                <div className="px-3 text-[10px] font-bold uppercase tracking-wide text-[var(--t-muted)]">
+                  Switch Account
+                </div>
+                {otherAccounts.slice(0, 3).map((acc) => {
+                  const c = AVATAR_COLORS[acc.avatarColor] ?? AVATAR_COLORS.obsidian;
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        signOut(acc.email);
+                      }}
+                      className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-2.5 py-1.5 text-left cursor-pointer"
+                    >
+                      <span
+                        className="h-6 w-6 rounded-full flex items-center justify-center text-[9px] font-extrabold shrink-0"
+                        style={{ backgroundColor: c.hex, color: c.ink }}
+                      >
+                        {getInitials(acc.name)}
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--t-ink)] truncate">
+                        {acc.name}
+                      </span>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    signOut();
+                  }}
+                  className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-1.5 text-[11px] font-semibold text-[var(--t-muted)] cursor-pointer"
+                >
+                  <UserPlus className="h-3 w-3" />
+                  Add Account
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                signOut();
+              }}
+              className="mt-1 border-t border-[var(--t-divider)] pt-2 flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Sign Out
+            </button>
+          </div>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <div
@@ -428,6 +584,19 @@ export function AppShell({
               <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--t-accent)]" />
             )}
           </button>
+          <div className="relative">
+            <button
+              onClick={() => setAccountMenuOpen((v) => !v)}
+              className={`h-9 w-9 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
+                currentUser ? "" : "bg-[var(--t-primary)] text-[var(--t-primary-ink)]"
+              }`}
+              style={avatarStyle}
+              aria-label="Account menu"
+            >
+              {initials}
+            </button>
+            {accountMenuOpen && renderAccountPopover("right-0")}
+          </div>
         </div>
       </header>
 
@@ -455,23 +624,37 @@ export function AppShell({
       >
         {/* Desktop Top Bar */}
         <div className="hidden md:flex items-center justify-between gap-4 shrink-0">
-          <button
-            onClick={() => handleSelectTab("settings")}
-            className="flex items-center gap-3 group cursor-pointer"
-          >
-            <div className="h-10 w-10 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center text-xs font-extrabold">
-              {initials || "RM"}
-            </div>
-            <div className="text-left leading-tight">
-              <div className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--t-ink)]">
-                {state.settings.name}
-                <ChevronDown className="h-3.5 w-3.5 text-[var(--t-muted)]" />
+          <div className="relative">
+            <button
+              onClick={() => setAccountMenuOpen((v) => !v)}
+              className="flex items-center gap-3 group cursor-pointer"
+              aria-label="Account menu"
+            >
+              <div
+                className={`h-10 w-10 rounded-full flex items-center justify-center text-xs font-extrabold ${
+                  currentUser ? "" : "bg-[var(--t-primary)] text-[var(--t-primary-ink)]"
+                }`}
+                style={avatarStyle}
+              >
+                {initials}
               </div>
-              <div className="text-[11px] font-medium text-[var(--t-muted)]">
-                {state.settings.email}
+              <div className="text-left leading-tight">
+                <div className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--t-ink)]">
+                  {displayName}
+                  {isGuest && (
+                    <span className="rounded-full bg-[var(--t-passive-bg)] px-1.5 py-0.5 text-[9px] font-bold uppercase text-[var(--t-passive)]">
+                      Guest
+                    </span>
+                  )}
+                  <ChevronDown className="h-3.5 w-3.5 text-[var(--t-muted)]" />
+                </div>
+                <div className="text-[11px] font-medium text-[var(--t-muted)]">
+                  {displayEmail}
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+            {accountMenuOpen && renderAccountPopover("left-0")}
+          </div>
 
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">

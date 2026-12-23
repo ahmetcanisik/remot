@@ -28,6 +28,7 @@ Active development branch: `dev` | Production release branch: `main`.
 - Added dedicated `Chat` tab (`src/pages/ChatPage.tsx`) and converted Overview's top `AiChatBar` into a fixed-height single-row launcher to eliminate layout shifts.
 - Made desktop sidebar fixed (`md:h-screen`), collapsible to icon-only mode (`localStorage`-persisted), and updated sidebar badges to dismiss immediately when clicking their tab.
 - Streamlined Settings → **Data** to `Format` (`JSON`, `CSV`, `XML`, `XLSX`, `PDF`), `Export`, `Import`, and two-step `Reset` with pure-TS XML, XLSX, and PDF exporters in `src/lib/analytics.ts`.
+- Added local-first User Account System with zero new dependencies: PBKDF2-HMAC-SHA256 password hashing (+ pure-TS iterative SHA-256 fallback), offline recovery codes with rotation & copy/download, isolated per-account workspaces (`remot_state_v1_acc_<id>`), non-destructive legacy `remot_state_v1` claim, lock screen, guest mode with in-place upgrade modal, quick account switcher in desktop/mobile header menus, SetupWizard greeting/sign-out, and Settings **Account** & **Security** panels (profile/avatar color edit, password change, recovery code regeneration, password-confirmed account deletion).
 
 ### `v1.0.0` (Docs)
 - Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).

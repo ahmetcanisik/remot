@@ -1,18 +1,27 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
+  Copy,
   Download,
   ExternalLink,
   Eye,
   EyeOff,
+  KeyRound,
+  Lock,
+  LogOut,
   RefreshCw,
   RotateCcw,
+  Shield,
   Sparkles,
+  Trash2,
   Upload,
+  UserPlus,
 } from "lucide-react";
-import type { AiProviderId, CurrencyCode } from "../types";
+import { AVATAR_COLORS, type AiProviderId, type AvatarColor, type CurrencyCode } from "../types";
 import { useApp } from "../store/AppContext";
+import { useAuth } from "../store/AuthContext";
 import { useUpdater } from "../store/UpdaterContext";
+import { evaluatePasswordStrength, getInitials } from "../lib/auth";
 import {
   downloadBinaryFile,
   downloadTextFile,
@@ -35,18 +44,70 @@ const FORMAT_ACCEPT: Record<DataFormat, string> = {
   pdf: "application/pdf,.pdf",
 };
 
+const AVATAR_COLOR_KEYS: AvatarColor[] = [
+  "obsidian",
+  "lime",
+  "lavender",
+  "blue",
+  "emerald",
+  "rose",
+];
+
 interface SettingsPageProps {
   onOpenImport: (file?: File) => void;
+  onOpenUpgradeModal: () => void;
 }
 
-export function SettingsPage({ onOpenImport }: SettingsPageProps) {
+export function SettingsPage({ onOpenImport, onOpenUpgradeModal }: SettingsPageProps) {
   const { state, updateSettings, importJson, clearAllData } = useApp();
+  const {
+    currentUser,
+    isGuest,
+    lockWorkspace,
+    signOut,
+    updateProfile,
+    changePassword,
+    regenerateRecoveryCode,
+    deleteAccount,
+  } = useAuth();
   const updater = useUpdater();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
   const [dataFormat, setDataFormat] = useState<DataFormat>("json");
   const [confirmReset, setConfirmReset] = useState(false);
+
+  // Account profile form state
+  const [profileName, setProfileName] = useState(currentUser?.name ?? state.settings.name);
+  const [profileEmail, setProfileEmail] = useState(currentUser?.email ?? state.settings.email);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Security states
+  const [pwOpen, setPwOpen] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwBusy, setPwBusy] = useState(false);
+
+  const [regenOpen, setRegenOpen] = useState(false);
+  const [regenPw, setRegenPw] = useState("");
+  const [regenError, setRegenError] = useState<string | null>(null);
+  const [regenCode, setRegenCode] = useState<string | null>(null);
+  const [regenCopied, setRegenCopied] = useState(false);
+  const [regenBusy, setRegenBusy] = useState(false);
+
+  const [delOpen, setDelOpen] = useState(false);
+  const [delPw, setDelPw] = useState("");
+  const [delError, setDelError] = useState<string | null>(null);
+  const [delBusy, setDelBusy] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) {
+      setProfileName(currentUser.name);
+      setProfileEmail(currentUser.email);
+    }
+  }, [currentUser?.id, currentUser?.name, currentUser?.email]);
 
   const ai = state.settings.ai;
   const providerMeta = getProviderMeta(ai.provider);
@@ -155,6 +216,95 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
     clearAllData();
   };
 
+  const handleSaveProfile = (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileError(null);
+    const res = updateProfile({ name: profileName, email: profileEmail });
+    if (!res.ok) {
+      setProfileError(res.error ?? "Could not update profile.");
+    } else {
+      flash("Profile saved.");
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwError(null);
+    if (newPw !== confirmPw) {
+      setPwError("Passwords do not match.");
+      return;
+    }
+    setPwBusy(true);
+    try {
+      const res = await changePassword(curPw, newPw);
+      if (!res.ok) {
+        setPwError(res.error ?? "Could not update password.");
+      } else {
+        setCurPw("");
+        setNewPw("");
+        setConfirmPw("");
+        setPwOpen(false);
+        flash("Password updated.");
+      }
+    } finally {
+      setPwBusy(false);
+    }
+  };
+
+  const handleRegenerateCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRegenError(null);
+    setRegenBusy(true);
+    try {
+      const res = await regenerateRecoveryCode(regenPw);
+      if (!res.ok) {
+        setRegenError(res.error ?? "Could not regenerate code.");
+      } else if (res.newRecoveryCode) {
+        setRegenCode(res.newRecoveryCode);
+        setRegenPw("");
+        flash("Recovery code regenerated.");
+      }
+    } finally {
+      setRegenBusy(false);
+    }
+  };
+
+  const handleCopyRegen = async () => {
+    if (!regenCode) return;
+    try {
+      await navigator.clipboard.writeText(regenCode);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = regenCode;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setRegenCopied(true);
+    window.setTimeout(() => setRegenCopied(false), 2000);
+  };
+
+  const handleDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setDelError(null);
+    setDelBusy(true);
+    try {
+      const res = await deleteAccount(delPw);
+      if (!res.ok) {
+        setDelError(res.error ?? "Could not delete account.");
+      }
+    } finally {
+      setDelBusy(false);
+    }
+  };
+
+  const newPwStrength = evaluatePasswordStrength(newPw);
+  const strengthColors = ["bg-red-500", "bg-orange-400", "bg-amber-400", "bg-emerald-500"];
+  const strengthBar = newPwStrength.score > 0 ? strengthColors[newPwStrength.score - 1] : "bg-[var(--t-border)]";
+
   return (
     <div className="flex flex-col gap-5 max-w-[820px]">
       <div className="flex items-end justify-between gap-4">
@@ -163,7 +313,7 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
             Settings
           </h1>
           <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
-            Profile, themes, AI model, backups, and version.
+            Account, security, themes, AI model, and backups.
           </p>
         </div>
         {notice && (
@@ -173,28 +323,163 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
         )}
       </div>
 
-      {/* Profile & Goals */}
+      {/* Account */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
-        <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Profile & Goals</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Account</h2>
+            {isGuest && (
+              <span className="rounded-full bg-[var(--t-passive-bg)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--t-passive)]">
+                Guest Mode
+              </span>
+            )}
+          </div>
+          {currentUser ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={lockWorkspace}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Lock
+              </button>
+              <button
+                type="button"
+                onClick={() => signOut()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-danger-bg)] hover:text-[var(--t-danger)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => signOut()}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={onOpenUpgradeModal}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-4 py-1.5 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Create Account
+              </button>
+            </div>
+          )}
+        </div>
+
+        {currentUser ? (
+          <form onSubmit={handleSaveProfile} className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center gap-4">
+              <div
+                className="h-12 w-12 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0"
+                style={{
+                  backgroundColor: (AVATAR_COLORS[currentUser.avatarColor] ?? AVATAR_COLORS.obsidian).hex,
+                  color: (AVATAR_COLORS[currentUser.avatarColor] ?? AVATAR_COLORS.obsidian).ink,
+                }}
+              >
+                {getInitials(currentUser.name)}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
+                  {AVATAR_COLOR_KEYS.map((key) => {
+                    const c = AVATAR_COLORS[key];
+                    const active = currentUser.avatarColor === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => updateProfile({ avatarColor: key })}
+                        aria-label={c.label}
+                        className={`h-6 w-6 rounded-full flex items-center justify-center cursor-pointer ${
+                          active ? "ring-2 ring-offset-2 ring-[var(--t-primary)]" : ""
+                        }`}
+                        style={{ backgroundColor: c.hex, color: c.ink }}
+                      >
+                        {active && <Check className="h-3 w-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                <span className="text-[11px] font-medium text-[var(--t-muted)] tabular-nums">
+                  Member since {currentUser.createdAt.slice(0, 10)}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
+                <input
+                  type="text"
+                  required
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                />
+              </label>
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Email</span>
+                <input
+                  type="email"
+                  required
+                  value={profileEmail}
+                  onChange={(e) => setProfileEmail(e.target.value)}
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                />
+              </label>
+            </div>
+
+            {profileError && (
+              <div className="rounded-2xl bg-[var(--t-danger-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--t-danger)]">
+                {profileError}
+              </div>
+            )}
+
+            <div>
+              <button
+                type="submit"
+                className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+              >
+                Save Profile
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
+              <input
+                type="text"
+                value={state.settings.name}
+                onChange={(e) => updateSettings({ name: e.target.value })}
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Email</span>
+              <input
+                type="email"
+                value={state.settings.email}
+                onChange={(e) => updateSettings({ email: e.target.value })}
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+              />
+            </label>
+          </div>
+        )}
+      </div>
+
+      {/* Goals & Currency */}
+      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+        <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Goals & Currency</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
-            <input
-              type="text"
-              value={state.settings.name}
-              onChange={(e) => updateSettings({ name: e.target.value })}
-              className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-            />
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-[var(--t-muted)]">Email</span>
-            <input
-              type="email"
-              value={state.settings.email}
-              onChange={(e) => updateSettings({ email: e.target.value })}
-              className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-            />
-          </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-xs font-semibold text-[var(--t-muted)]">Currency</span>
             <select
@@ -238,6 +523,228 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
           </div>
         </div>
       </div>
+
+      {/* Security (Authenticated Only) */}
+      {currentUser && (
+        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Shield className="h-4 w-4 text-[var(--t-primary)]" />
+            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Security</h2>
+          </div>
+
+          {/* Change Password */}
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-border)] p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-[var(--t-ink)]">Password</div>
+                <div className="text-[11px] text-[var(--t-muted)]">
+                  PBKDF2 encrypted locally.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPwOpen((v) => !v);
+                  setPwError(null);
+                }}
+                className="rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-surface-hover)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+              >
+                {pwOpen ? "Cancel" : "Change Password"}
+              </button>
+            </div>
+            {pwOpen && (
+              <form onSubmit={(e) => void handleChangePassword(e)} className="flex flex-col gap-2.5 pt-1">
+                <input
+                  type="password"
+                  required
+                  value={curPw}
+                  onChange={(e) => setCurPw(e.target.value)}
+                  placeholder="Current password"
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="password"
+                    required
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    placeholder="New password (min 8 chars)"
+                    className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                  />
+                  <input
+                    type="password"
+                    required
+                    value={confirmPw}
+                    onChange={(e) => setConfirmPw(e.target.value)}
+                    placeholder="Confirm new password"
+                    className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                  />
+                </div>
+                {newPw && (
+                  <div className="flex flex-col gap-1">
+                    <div className="grid grid-cols-4 gap-1">
+                      {[1, 2, 3, 4].map((level) => (
+                        <span
+                          key={level}
+                          className={`h-1 rounded-full ${
+                            newPwStrength.score >= level ? strengthBar : "bg-[var(--t-border)]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[11px] font-semibold text-[var(--t-muted)]">
+                      {newPwStrength.label}
+                    </span>
+                  </div>
+                )}
+                {pwError && (
+                  <div className="rounded-xl bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)]">
+                    {pwError}
+                  </div>
+                )}
+                <div>
+                  <button
+                    type="submit"
+                    disabled={pwBusy}
+                    className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] disabled:opacity-60 px-4 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+                  >
+                    {pwBusy ? "Updating..." : "Update Password"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+
+          {/* Recovery Code */}
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-border)] p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-[var(--t-ink)]">Recovery Code</div>
+                <div className="text-[11px] text-[var(--t-muted)]">
+                  Offline reset key for forgotten passwords.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRegenOpen((v) => !v);
+                  setRegenError(null);
+                  setRegenCode(null);
+                  setRegenPw("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-surface-hover)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                {regenOpen ? "Close" : "Regenerate Code"}
+              </button>
+            </div>
+            {regenOpen && (
+              regenCode ? (
+                <div className="rounded-2xl bg-[var(--t-surface)] border border-[var(--t-border)] p-3.5 flex flex-col gap-2.5">
+                  <div className="font-mono text-sm font-extrabold tracking-wider text-[var(--t-ink)] tabular-nums select-all">
+                    {regenCode}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyRegen()}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] px-3.5 py-1.5 text-xs font-bold text-[var(--t-ink)] cursor-pointer"
+                    >
+                      {regenCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                      {regenCopied ? "Copied" : "Copy"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTextFile(
+                          "remot-recovery-code.txt",
+                          `remot Recovery Code\nAccount: ${currentUser.email}\nCode: ${regenCode}\n`,
+                          "text/plain;charset=utf-8"
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface-hover)] px-3.5 py-1.5 text-xs font-bold text-[var(--t-ink)] cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Download
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={(e) => void handleRegenerateCode(e)} className="flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    type="password"
+                    required
+                    value={regenPw}
+                    onChange={(e) => setRegenPw(e.target.value)}
+                    placeholder="Current password"
+                    className="flex-1 rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={regenBusy}
+                    className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] disabled:opacity-60 px-4 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+                  >
+                    {regenBusy ? "Generating..." : "Generate New Code"}
+                  </button>
+                </form>
+              )
+            )}
+            {regenError && (
+              <div className="rounded-xl bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)]">
+                {regenError}
+              </div>
+            )}
+          </div>
+
+          {/* Delete Account */}
+          <div className="rounded-2xl bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-[var(--t-danger)]">Delete Account</div>
+                <div className="text-[11px] text-[var(--t-muted)]">
+                  Removes this account and its isolated workspace.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDelOpen((v) => !v);
+                  setDelError(null);
+                  setDelPw("");
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-danger)]/30 hover:bg-[var(--t-danger-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {delOpen ? "Cancel" : "Delete"}
+              </button>
+            </div>
+            {delOpen && (
+              <form onSubmit={(e) => void handleDeleteAccount(e)} className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="password"
+                  required
+                  value={delPw}
+                  onChange={(e) => setDelPw(e.target.value)}
+                  placeholder="Enter password to confirm"
+                  className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
+                />
+                <button
+                  type="submit"
+                  disabled={delBusy}
+                  className="rounded-full bg-[var(--t-danger)] hover:opacity-90 disabled:opacity-60 px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                >
+                  {delBusy ? "Deleting..." : "Confirm Delete"}
+                </button>
+              </form>
+            )}
+            {delError && (
+              <div className="rounded-xl bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)]">
+                {delError}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Themes */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">

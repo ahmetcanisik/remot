@@ -154,3 +154,55 @@ export const PLATFORM_COLORS: Record<
   indigo: { bg: "bg-[#8E86F5]", hex: "#8E86F5", text: "text-white", bar: "#8E86F5" },
   emerald: { bg: "bg-[#A3E635]", hex: "#A3E635", text: "text-[#16161A]", bar: "#A3E635" },
 };
+
+export type AvatarColor = "obsidian" | "lime" | "lavender" | "blue" | "emerald" | "rose";
+
+export type PasswordAlgo = "pbkdf2-sha256-v1" | "sha256-fallback-v1";
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+  passwordSalt: string;
+  passwordAlgo: PasswordAlgo;
+  recoveryHash: string;
+  recoverySalt: string;
+  avatarColor: AvatarColor;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt: string;
+}
+
+export interface AuthSession {
+  accountId: string | null;
+  isGuest: boolean;
+  locked: boolean;
+  remember: boolean;
+  createdAt: string;
+}
+
+export interface AccountRegistry {
+  version: 1;
+  accounts: UserAccount[];
+  legacyClaimedBy?: string;
+}
+
+export interface LegacyWorkspaceInfo {
+  exists: boolean;
+  claimed: boolean;
+  platformCount: number;
+  entryCount: number;
+  name: string;
+  email: string;
+  setupCompleted: boolean;
+}
+
+export const AVATAR_COLORS: Record<AvatarColor, { label: string; hex: string; ink: string }> = {
+  obsidian: { label: "Obsidian", hex: "#18181B", ink: "#FFFFFF" },
+  lime: { label: "Lime", hex: "#D4F35E", ink: "#18181B" },
+  lavender: { label: "Lavender", hex: "#B8B3F7", ink: "#16161A" },
+  blue: { label: "Blue", hex: "#2F6FED", ink: "#FFFFFF" },
+  emerald: { label: "Emerald", hex: "#2E7D61", ink: "#FFFFFF" },
+  rose: { label: "Rose", hex: "#E11D48", ink: "#FFFFFF" },
+};
