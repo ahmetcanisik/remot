@@ -20,8 +20,16 @@ Active development branch: `dev` | Production release branch: `main`.
 
 ### `v1.0.0`
 - Configured GitHub Actions release workflow (`.github/workflows/release.yml`) triggered on `main`: commit-based release notes, signed Linux `.AppImage`/`.deb`, signed Android `.apk`, `latest.json`, and `android-latest.json`.
-- Deployed web app to Vercel (`https://reap-chi.vercel.app` / `https://remot-app.vercel.app`).
-- Reached `v1.0.0` production release across Web, Linux Desktop, and Android.
+- Fixed Android SDK setup (preinstalled `sdkmanager`) and `gh release` `--repo`/`--target` flags; workflow run `51334517573` passed green across `prepare`, `build-linux`, `build-android`, and `publish-release`.
+- Published GitHub Release: https://github.com/ahmetcanisik/remot/releases/tag/v1.0.0
+  - `remot_1.0.0_amd64.AppImage` (80.17 MiB)
+  - `remot_1.0.0_amd64.AppImage.sig` (436 B)
+  - `remot_1.0.0_amd64.deb` (5.78 MiB)
+  - `remot_1.0.0_arm64.apk` (11.12 MiB)
+  - `latest.json` (1.08 KiB)
+  - `android-latest.json` (692 B)
+- Deployed web app to Vercel (HTTP `200 OK`): https://reap-chi.vercel.app and https://remot-app.vercel.app (`reap.vercel.app` and `remote-work.vercel.app` were already claimed on Vercel).
+- Repository: https://github.com/ahmetcanisik/remot (active branch `dev`, production branch `main`).
 
 ### `v0.8.0`
 - Added Tauri v2 desktop (`linux`) and Android (`aarch64-linux-android`) native projects with generated icons and cfg-gated desktop plugins.
