@@ -72,12 +72,54 @@ export type NavTab =
   | "analytics"
   | "settings";
 
+export type AppTheme = "obsidian" | "nordic";
+
+export type AiProviderId =
+  | "openai"
+  | "anthropic"
+  | "gemini"
+  | "openrouter"
+  | "ollama"
+  | "custom";
+
+export interface AiSettings {
+  provider: AiProviderId;
+  model: string;
+  customModel: string;
+  useCustomModel: boolean;
+  apiKey: string;
+  baseUrl: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+}
+
+export interface ExtractedImportItem {
+  id: string;
+  selected: boolean;
+  platformName: string;
+  platformId: string;
+  sector: Sector;
+  title: string;
+  date: string;
+  hours: number;
+  quantity: number;
+  rate: number;
+  status: WorkStatus;
+}
+
 export interface UserSettings {
   name: string;
   email: string;
   currency: CurrencyCode;
   monthlyGoal: number;
   weeklyHoursGoal: number;
+  theme: AppTheme;
+  ai: AiSettings;
 }
 
 export interface AppState {
@@ -85,6 +127,7 @@ export interface AppState {
   entries: WorkEntry[];
   timer: ActiveTimer | null;
   settings: UserSettings;
+  setupCompleted: boolean;
 }
 
 export const SECTORS: Sector[] = [

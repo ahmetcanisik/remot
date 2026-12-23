@@ -1,8 +1,18 @@
 import React, { createContext, useContext, useEffect, useReducer } from "react";
-import type { ActiveTimer, AppState, Platform, UserSettings, WorkEntry, WorkStatus } from "../types";
-import { createEmptyState, createSeedState } from "../data/seed";
+import type {
+  ActiveTimer,
+  AppState,
+  ExtractedImportItem,
+  Platform,
+  PlatformColor,
+  UserSettings,
+  WorkEntry,
+  WorkStatus,
+} from "../types";
+import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PLATFORM_PRESETS } from "../data/seed";
 
 const STORAGE_KEY = "remot_state_v1";
+const COLOR_CYCLE: PlatformColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
 
 type Action =
   | { type: "ADD_PLATFORM"; payload: Omit<Platform, "id" | "createdAt"> }
@@ -18,6 +28,9 @@ type Action =
   | { type: "UPDATE_TIMER_META"; payload: { platformId?: string; title?: string; rate?: number } }
   | { type: "DISCARD_TIMER" }
   | { type: "UPDATE_SETTINGS"; payload: Partial<UserSettings> }
+  | { type: "COMPLETE_SETUP" }
+  | { type: "RESET_SETUP" }
+  | { type: "IMPORT_EXTRACTED_DATA"; payload: { platformsToAdd: Platform[]; entriesToAdd: WorkEntry[] } }
   | { type: "REPLACE_STATE"; payload: AppState };
 
 function uid(prefix: string): string {
@@ -144,6 +157,16 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, timer: null };
     case "UPDATE_SETTINGS":
       return { ...state, settings: { ...state.settings, ...action.payload } };
+    case "COMPLETE_SETUP":
+      return { ...state, setupCompleted: true };
+    case "RESET_SETUP":
+      return { ...state, setupCompleted: false };
+    case "IMPORT_EXTRACTED_DATA":
+      return {
+        ...state,
+        platforms: [...state.platforms, ...action.payload.platformsToAdd],
+        entries: [...action.payload.entriesToAdd, ...state.entries],
+      };
     case "REPLACE_STATE":
       return action.payload;
     default:
@@ -151,19 +174,40 @@ function reducer(state: AppState, action: Action): AppState {
   }
 }
 
+function normalizeState(raw: Partial<AppState>, fallbackSetupCompleted: boolean): AppState {
+  const base = createEmptyState();
+  const rawSettings = (raw.settings ?? {}) as Partial<UserSettings>;
+  return {
+    platforms: Array.isArray(raw.platforms) ? raw.platforms : [],
+    entries: Array.isArray(raw.entries) ? raw.entries : [],
+    timer: raw.timer ?? null,
+    settings: {
+      ...base.settings,
+      ...rawSettings,
+      theme: rawSettings.theme === "nordic" ? "nordic" : "obsidian",
+      ai: {
+        ...DEFAULT_AI_SETTINGS,
+        ...(rawSettings.ai ?? {}),
+      },
+    },
+    setupCompleted:
+      typeof raw.setupCompleted === "boolean" ? raw.setupCompleted : fallbackSetupCompleted,
+  };
+}
+
 function loadInitialState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
+      const parsed = JSON.parse(raw) as Partial<AppState>;
       if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
-        return parsed;
+        return normalizeState(parsed, false);
       }
     }
   } catch {
-    // Fallback to seed state
+    // Fallback to empty state for first launch
   }
-  return createSeedState();
+  return createEmptyState();
 }
 
 export function getTimerElapsedMs(timer: ActiveTimer | null): number {
@@ -187,6 +231,9 @@ interface AppContextValue {
   stopAndSaveTimer: () => void;
   discardTimer: () => void;
   updateSettings: (partial: Partial<UserSettings>) => void;
+  completeSetup: () => void;
+  resetSetup: () => void;
+  importExtractedData: (items: ExtractedImportItem[]) => { addedEntries: number; addedPlatforms: number };
   importJson: (jsonText: string) => boolean;
   loadSampleData: () => void;
   clearAllData: () => void;
@@ -204,6 +251,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage quota errors
     }
   }, [state]);
+
+  useEffect(() => {
+    const theme = state.settings.theme === "nordic" ? "nordic" : "obsidian";
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", theme === "nordic" ? "#F6F8FA" : "#18181B");
+    }
+  }, [state.settings.theme]);
 
   const stopAndSaveTimer = () => {
     if (!state.timer) return;
@@ -225,11 +281,85 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: "DISCARD_TIMER" });
   };
 
+  const importExtractedData = (items: ExtractedImportItem[]) => {
+    const selected = items.filter((item) => item.selected);
+    if (selected.length === 0) {
+      return { addedEntries: 0, addedPlatforms: 0 };
+    }
+
+    const existingByName = new Map(
+      state.platforms.map((p) => [p.name.trim().toLowerCase(), p])
+    );
+    const platformsToAdd: Platform[] = [];
+    const now = new Date().toISOString();
+
+    for (const item of selected) {
+      if (item.platformId && state.platforms.some((p) => p.id === item.platformId)) {
+        continue;
+      }
+      const cleanName = item.platformName.trim() || "Other";
+      const key = cleanName.toLowerCase();
+      if (existingByName.has(key)) continue;
+
+      const preset = PLATFORM_PRESETS.find((p) => p.name.toLowerCase() === key);
+      const color =
+        preset?.color ?? COLOR_CYCLE[(state.platforms.length + platformsToAdd.length) % COLOR_CYCLE.length];
+      const nextPlatform: Platform = {
+        id: uid("plt"),
+        name: preset?.name ?? cleanName,
+        sector: preset?.sector ?? item.sector ?? "Other",
+        billingType: preset?.billingType ?? "hourly",
+        defaultRate: preset?.defaultRate ?? (item.rate > 0 ? item.rate : 0),
+        feePercent: preset?.feePercent ?? 0,
+        payoutCycle: preset?.payoutCycle ?? "manual",
+        color,
+        portalUrl: preset?.portalUrl || undefined,
+        status: "active",
+        createdAt: now,
+      };
+      existingByName.set(key, nextPlatform);
+      platformsToAdd.push(nextPlatform);
+    }
+
+    const allPlatforms = [...state.platforms, ...platformsToAdd];
+    const entriesToAdd: WorkEntry[] = selected.map((item) => {
+      let resolvedId = item.platformId;
+      if (!resolvedId || !allPlatforms.some((p) => p.id === resolvedId)) {
+        const key = (item.platformName.trim() || "Other").toLowerCase();
+        resolvedId = existingByName.get(key)?.id ?? allPlatforms[0]?.id ?? "";
+      }
+      const entryInput = {
+        platformId: resolvedId,
+        title: item.title.trim() || "Imported Earnings",
+        date: item.date || now.slice(0, 10),
+        hours: Math.max(0, Number(item.hours) || 0),
+        quantity: Math.max(0, Number(item.quantity) || 1),
+        rate: Math.max(0, Number(item.rate) || 0),
+        status: item.status,
+      };
+      const amounts = calcAmounts(entryInput, allPlatforms);
+      return {
+        ...entryInput,
+        ...amounts,
+        id: uid("ent"),
+        paidAt: entryInput.status === "paid" ? entryInput.date : undefined,
+        createdAt: now,
+      };
+    });
+
+    dispatch({
+      type: "IMPORT_EXTRACTED_DATA",
+      payload: { platformsToAdd, entriesToAdd },
+    });
+
+    return { addedEntries: entriesToAdd.length, addedPlatforms: platformsToAdd.length };
+  };
+
   const importJson = (jsonText: string): boolean => {
     try {
-      const parsed = JSON.parse(jsonText) as AppState;
+      const parsed = JSON.parse(jsonText) as Partial<AppState>;
       if (parsed && Array.isArray(parsed.platforms) && Array.isArray(parsed.entries) && parsed.settings) {
-        dispatch({ type: "REPLACE_STATE", payload: { ...parsed, timer: null } });
+        dispatch({ type: "REPLACE_STATE", payload: normalizeState({ ...parsed, timer: null }, true) });
         return true;
       }
       return false;
@@ -254,6 +384,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     stopAndSaveTimer,
     discardTimer: () => dispatch({ type: "DISCARD_TIMER" }),
     updateSettings: (partial) => dispatch({ type: "UPDATE_SETTINGS", payload: partial }),
+    completeSetup: () => dispatch({ type: "COMPLETE_SETUP" }),
+    resetSetup: () => dispatch({ type: "RESET_SETUP" }),
+    importExtractedData,
     importJson,
     loadSampleData: () => dispatch({ type: "REPLACE_STATE", payload: createSeedState() }),
     clearAllData: () => dispatch({ type: "REPLACE_STATE", payload: createEmptyState() }),

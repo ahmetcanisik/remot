@@ -100,32 +100,32 @@ export function QuickLogModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-[460px] rounded-[24px] bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-[#16161A]">
+          <h2 className="text-lg font-bold text-[var(--t-ink)]">
             {editingEntry ? "Edit Entry" : "Log Work"}
           </h2>
           <button
             onClick={onClose}
-            className="h-8 w-8 rounded-full bg-[#EFEFF1] hover:bg-[#E4E4E8] flex items-center justify-center text-[#16161A] cursor-pointer"
+            className="h-8 w-8 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] flex items-center justify-center text-[var(--t-ink)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {state.platforms.length === 0 ? (
-          <div className="py-6 text-center text-sm text-[#787885]">
+          <div className="py-6 text-center text-sm text-[var(--t-muted)]">
             Add a platform first before logging work.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[#787885]">Platform</span>
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Platform</span>
                 <select
                   value={platformId}
                   onChange={(e) => handlePlatformChange(e.target.value)}
-                  className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium text-[#16161A] outline-none focus:border-[#18181B]"
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                   required
                 >
                   {state.platforms.map((p) => (
@@ -137,45 +137,45 @@ export function QuickLogModal({
               </label>
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[#787885]">Date</span>
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Date</span>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium text-[#16161A] outline-none focus:border-[#18181B]"
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                   required
                 />
               </label>
             </div>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Task</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Task</span>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. RLHF Evaluation Batch"
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium text-[#16161A] outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                 required
               />
             </label>
 
             <div className="grid grid-cols-3 gap-3">
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[#787885]">Hours</span>
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Hours</span>
                 <input
                   type="number"
                   step="0.1"
                   min="0"
                   value={hours}
                   onChange={(e) => setHours(e.target.value)}
-                  className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium text-[#16161A] tabular-nums outline-none focus:border-[#18181B]"
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
                 />
               </label>
 
               {billingType !== "hourly" ? (
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-[#787885]">
+                  <span className="text-xs font-semibold text-[var(--t-muted)]">
                     {billingType === "task" ? "Tasks" : "Units"}
                   </span>
                   <input
@@ -184,16 +184,16 @@ export function QuickLogModal({
                     min="1"
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
-                    className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium text-[#16161A] tabular-nums outline-none focus:border-[#18181B]"
+                    className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
                   />
                 </label>
               ) : (
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-[#787885]">Status</span>
+                  <span className="text-xs font-semibold text-[var(--t-muted)]">Status</span>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as WorkStatus)}
-                    className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium text-[#16161A] outline-none focus:border-[#18181B]"
+                    className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                   >
                     <option value="active">Active</option>
                     <option value="review">Review</option>
@@ -204,7 +204,7 @@ export function QuickLogModal({
               )}
 
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[#787885]">
+                <span className="text-xs font-semibold text-[var(--t-muted)]">
                   Rate ({currencySym})
                 </span>
                 <input
@@ -213,18 +213,18 @@ export function QuickLogModal({
                   min="0"
                   value={rate}
                   onChange={(e) => setRate(e.target.value)}
-                  className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium text-[#16161A] tabular-nums outline-none focus:border-[#18181B]"
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
                 />
               </label>
             </div>
 
             {billingType !== "hourly" && (
               <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-[#787885]">Status</span>
+                <span className="text-xs font-semibold text-[var(--t-muted)]">Status</span>
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value as WorkStatus)}
-                  className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium text-[#16161A] outline-none focus:border-[#18181B]"
+                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                 >
                   <option value="active">Active</option>
                   <option value="review">Review</option>
@@ -234,11 +234,11 @@ export function QuickLogModal({
               </label>
             )}
 
-            <div className="flex items-center justify-between rounded-2xl bg-[#EFEFF1] px-4 py-3 mt-1">
-              <div className="text-xs font-medium text-[#787885]">
+            <div className="flex items-center justify-between rounded-2xl bg-[var(--t-surface-hover)] px-4 py-3 mt-1">
+              <div className="text-xs font-medium text-[var(--t-muted)]">
                 Net estimate{selectedPlatform?.feePercent ? ` (-${selectedPlatform.feePercent}% fee)` : ""}
               </div>
-              <div className="text-lg font-bold text-[#16161A] tabular-nums">
+              <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums">
                 {currencySym}
                 {net.toFixed(2)}
               </div>
@@ -248,13 +248,13 @@ export function QuickLogModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full bg-[#EFEFF1] hover:bg-[#E4E4E8] px-5 py-2.5 text-sm font-semibold text-[#16161A] cursor-pointer"
+                className="rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-5 py-2.5 text-sm font-semibold text-[var(--t-ink)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-[#18181B] hover:bg-[#2A2A2F] px-6 py-2.5 text-sm font-semibold text-white cursor-pointer"
+                className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
               >
                 {editingEntry ? "Save" : "Add Log"}
               </button>

@@ -14,7 +14,7 @@ import {
   Square,
   Wallet,
 } from "lucide-react";
-import type { NavTab } from "../../types";
+import type { AppTheme, NavTab } from "../../types";
 import { getTimerElapsedMs, useApp } from "../../store/AppContext";
 import { formatStopwatch } from "../../lib/analytics";
 
@@ -35,13 +35,15 @@ interface AppShellProps {
   update?: UpdateBannerProps;
 }
 
-function RemotLogo() {
+function RemotLogo({ theme }: { theme: AppTheme }) {
+  const accent = theme === "nordic" ? "#2F6FED" : "#D4F35E";
+  const tile = theme === "nordic" ? "#16212C" : "#FFFFFF";
   return (
     <svg width="26" height="26" viewBox="0 0 28 28" fill="none" className="shrink-0">
-      <rect x="4" y="4" width="9" height="9" rx="4.5" fill="#D4F35E" />
-      <rect x="15" y="4" width="9" height="9" rx="3" fill="#FFFFFF" />
-      <rect x="4" y="15" width="9" height="9" rx="3" fill="#FFFFFF" fillOpacity="0.9" />
-      <rect x="15" y="15" width="9" height="9" rx="4.5" fill="#D4F35E" />
+      <rect x="4" y="4" width="9" height="9" rx="4.5" fill={accent} />
+      <rect x="15" y="4" width="9" height="9" rx="3" fill={tile} />
+      <rect x="4" y="15" width="9" height="9" rx="3" fill={tile} fillOpacity="0.9" />
+      <rect x="15" y="15" width="9" height="9" rx="4.5" fill={accent} />
     </svg>
   );
 }
@@ -107,19 +109,30 @@ export function AppShell({
 
   const timerPlatform = state.platforms.find((p) => p.id === state.timer?.platformId);
   const bellCount = pendingPayoutsCount + (update?.availableVersion ? 1 : 0);
+  const isNordic = state.settings.theme === "nordic";
 
   return (
-    <div className="min-h-screen bg-[#18181B] flex flex-col md:flex-row p-0 md:p-2.5 lg:p-3 gap-0 md:gap-2.5">
+    <div
+      className={`min-h-screen bg-[var(--t-shell)] flex flex-col md:flex-row ${
+        isNordic ? "p-0" : "p-0 md:p-2.5 lg:p-3 gap-0 md:gap-2.5"
+      }`}
+    >
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col justify-between w-[224px] lg:w-[236px] shrink-0 px-3 py-4 text-white">
+      <aside
+        className={`hidden md:flex flex-col justify-between w-[224px] lg:w-[236px] shrink-0 px-3 py-4 text-[var(--t-shell-ink)] ${
+          isNordic ? "border-r border-[var(--t-shell-border)]" : ""
+        }`}
+      >
         <div className="flex flex-col gap-7">
           {/* Brand */}
           <button
             onClick={() => onSelectTab("overview")}
             className="flex items-center gap-2.5 px-2.5 cursor-pointer w-fit"
           >
-            <RemotLogo />
-            <span className="text-[22px] font-bold tracking-tight text-white">remot</span>
+            <RemotLogo theme={state.settings.theme} />
+            <span className="text-[22px] font-bold tracking-tight text-[var(--t-shell-ink)]">
+              remot
+            </span>
           </button>
 
           {/* Nav */}
@@ -132,8 +145,8 @@ export function AppShell({
                   onClick={() => onSelectTab(item.id)}
                   className={`flex items-center justify-between rounded-full px-4 py-2.5 text-[13.5px] font-semibold transition-all cursor-pointer ${
                     active
-                      ? "bg-white text-[#18181B]"
-                      : "text-white/75 hover:text-white hover:bg-white/5"
+                      ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
+                      : "text-[var(--t-shell-muted)] hover:text-[var(--t-shell-ink)] hover:bg-[var(--t-shell-hover)]"
                   }`}
                 >
                   <span className="flex items-center gap-3">
@@ -141,11 +154,7 @@ export function AppShell({
                     {item.label}
                   </span>
                   {item.badge !== undefined && (
-                    <span
-                      className={`h-5 min-w-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
-                        active ? "bg-[#D4F35E] text-[#18181B]" : "bg-[#D4F35E] text-[#18181B]"
-                      }`}
-                    >
+                    <span className="h-5 min-w-5 px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums bg-[var(--t-nav-badge-bg)] text-[var(--t-nav-badge-ink)]">
                       {item.badge}
                     </span>
                   )}
@@ -155,8 +164,8 @@ export function AppShell({
           </nav>
         </div>
 
-        {/* Bottom Lime Card (Timer / Update) */}
-        <div className="rounded-[22px] bg-[#D4F35E] text-[#18181B] p-4 flex flex-col gap-3">
+        {/* Bottom Accent Card (Timer / Update) */}
+        <div className="rounded-[22px] bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] p-4 flex flex-col gap-3">
           {update?.availableVersion ? (
             <>
               <div>
@@ -175,7 +184,7 @@ export function AppShell({
               <button
                 onClick={update.onInstall}
                 disabled={update.status === "downloading"}
-                className="w-full rounded-full bg-[#18181B] hover:bg-[#2A2A2F] disabled:opacity-60 py-2.5 text-xs font-bold text-white cursor-pointer"
+                className="w-full rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 disabled:opacity-60 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
               >
                 {update.status === "downloading" ? "Updating..." : "Update Now"}
               </button>
@@ -187,7 +196,7 @@ export function AppShell({
                   <span className="text-[10px] font-bold uppercase tracking-wide opacity-70">
                     {state.timer.running ? "Tracking" : "Paused"}
                   </span>
-                  <span className="h-2 w-2 rounded-full bg-[#18181B] animate-pulse" />
+                  <span className="h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
                 </div>
                 <div className="text-[22px] font-extrabold tracking-tight tabular-nums mt-0.5">
                   {formatStopwatch(elapsed)}
@@ -198,7 +207,7 @@ export function AppShell({
               </div>
               <button
                 onClick={stopAndSaveTimer}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#2A2A2F] py-2.5 text-xs font-bold text-white cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
               >
                 <Square className="h-3 w-3 fill-current" />
                 Stop & Log
@@ -216,7 +225,7 @@ export function AppShell({
               </div>
               <button
                 onClick={() => onSelectTab("timer")}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#2A2A2F] py-2.5 text-xs font-bold text-white cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
               >
                 <Play className="h-3 w-3 fill-current" />
                 Start Timer
@@ -227,12 +236,16 @@ export function AppShell({
       </aside>
 
       {/* Mobile Header */}
-      <header className="md:hidden pt-safe bg-[#18181B] text-white px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30">
+      <header
+        className={`md:hidden pt-safe bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30 ${
+          isNordic ? "border-b border-[var(--t-shell-border)]" : ""
+        }`}
+      >
         <button
           onClick={() => onSelectTab("overview")}
           className="flex items-center gap-2 shrink-0"
         >
-          <RemotLogo />
+          <RemotLogo theme={state.settings.theme} />
           <span className="text-lg font-bold tracking-tight">remot</span>
         </button>
 
@@ -240,72 +253,76 @@ export function AppShell({
           {state.timer && (
             <button
               onClick={() => onSelectTab("timer")}
-              className="rounded-full bg-[#D4F35E] px-2.5 py-1 text-[11px] font-bold text-[#18181B] tabular-nums"
+              className="rounded-full bg-[var(--t-accent)] px-2.5 py-1 text-[11px] font-bold text-[var(--t-accent-ink)] tabular-nums"
             >
               {formatStopwatch(elapsed)}
             </button>
           )}
           <button
             onClick={() => setMobileSearchOpen((v) => !v)}
-            className="h-9 w-9 rounded-full bg-white/10 flex items-center justify-center"
+            className="h-9 w-9 rounded-full bg-[var(--t-shell-hover)] flex items-center justify-center"
             aria-label="Search"
           >
             <Search className="h-4 w-4" />
           </button>
           <button
             onClick={() => setBellOpen((v) => !v)}
-            className="relative h-9 w-9 rounded-full bg-white/10 flex items-center justify-center"
+            className="relative h-9 w-9 rounded-full bg-[var(--t-shell-hover)] flex items-center justify-center"
             aria-label="Notifications"
           >
             <Bell className="h-4 w-4" />
             {bellCount > 0 && (
-              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[#D4F35E]" />
+              <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-[var(--t-accent)]" />
             )}
           </button>
         </div>
       </header>
 
       {mobileSearchOpen && (
-        <div className="md:hidden bg-[#18181B] px-4 pb-3">
-          <div className="flex items-center gap-2 rounded-full bg-white px-4 py-2">
-            <Search className="h-4 w-4 text-[#787885]" />
+        <div className="md:hidden bg-[var(--t-shell)] px-4 pb-3">
+          <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2">
+            <Search className="h-4 w-4 text-[var(--t-muted)]" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search..."
               autoFocus
-              className="w-full text-sm text-[#16161A] placeholder:text-[#787885] outline-none bg-transparent"
+              className="w-full text-sm text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
             />
           </div>
         </div>
       )}
 
-      {/* Main Light Rounded Canvas */}
-      <main className="flex-1 bg-[#EFEFF1] md:rounded-[28px] rounded-t-[24px] px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 flex flex-col gap-5 min-w-0">
+      {/* Main Canvas */}
+      <main
+        className={`flex-1 bg-[var(--t-canvas)] px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 flex flex-col gap-5 min-w-0 ${
+          isNordic ? "" : "md:rounded-[28px] rounded-t-[24px]"
+        }`}
+      >
         {/* Desktop Top Bar */}
         <div className="hidden md:flex items-center justify-between gap-4">
           <button
             onClick={() => onSelectTab("settings")}
             className="flex items-center gap-3 group cursor-pointer"
           >
-            <div className="h-10 w-10 rounded-full bg-[#18181B] text-[#D4F35E] flex items-center justify-center text-xs font-extrabold">
+            <div className="h-10 w-10 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center text-xs font-extrabold">
               {initials || "RM"}
             </div>
             <div className="text-left leading-tight">
-              <div className="flex items-center gap-1.5 text-[14px] font-bold text-[#16161A]">
+              <div className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--t-ink)]">
                 {state.settings.name}
-                <ChevronDown className="h-3.5 w-3.5 text-[#787885]" />
+                <ChevronDown className="h-3.5 w-3.5 text-[var(--t-muted)]" />
               </div>
-              <div className="text-[11px] font-medium text-[#787885]">
+              <div className="text-[11px] font-medium text-[var(--t-muted)]">
                 {state.settings.email}
               </div>
             </div>
           </button>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-2 rounded-full bg-white px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <Search className="h-4 w-4 text-[#787885] shrink-0" />
+            <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
@@ -316,19 +333,19 @@ export function AppShell({
                   }
                 }}
                 placeholder="Search..."
-                className="w-full text-[13px] font-medium text-[#16161A] placeholder:text-[#787885] outline-none bg-transparent"
+                className="w-full text-[13px] font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
               />
             </div>
 
             <div className="relative">
               <button
                 onClick={() => setBellOpen((v) => !v)}
-                className="relative h-10 w-10 rounded-full bg-white hover:bg-[#F7F7F9] flex items-center justify-center text-[#16161A] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
+                className="relative h-10 w-10 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-ink)] shadow-[0_1px_2px_rgba(0,0,0,0.03)] cursor-pointer"
                 aria-label="Notifications"
               >
                 <Bell className="h-[18px] w-[18px]" />
                 {bellCount > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[#D4F35E] text-[9px] font-extrabold text-[#18181B] flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[var(--t-accent)] text-[9px] font-extrabold text-[var(--t-accent-ink)] flex items-center justify-center tabular-nums">
                     {bellCount}
                   </span>
                 )}
@@ -337,12 +354,12 @@ export function AppShell({
               {bellOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setBellOpen(false)} />
-                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-white p-4 shadow-xl border border-[#EFEFF1] flex flex-col gap-3">
-                    <div className="text-xs font-bold uppercase tracking-wide text-[#787885]">
+                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-[var(--t-surface)] p-4 shadow-xl border border-[var(--t-border)] flex flex-col gap-3">
+                    <div className="text-xs font-bold uppercase tracking-wide text-[var(--t-muted)]">
                       Alerts
                     </div>
                     {update?.availableVersion && (
-                      <div className="rounded-2xl bg-[#D4F35E] p-3 text-[#18181B]">
+                      <div className="rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] p-3 text-[var(--t-sidecard-ink)]">
                         <div className="text-xs font-bold">
                           remot v{update.availableVersion} available
                         </div>
@@ -351,7 +368,7 @@ export function AppShell({
                             setBellOpen(false);
                             update.onInstall?.();
                           }}
-                          className="mt-2 rounded-full bg-[#18181B] px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
+                          className="mt-2 rounded-full bg-[var(--t-sidecard-btn-bg)] px-3 py-1 text-[11px] font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
                         >
                           Update Now
                         </button>
@@ -362,12 +379,12 @@ export function AppShell({
                         setBellOpen(false);
                         onSelectTab("payouts");
                       }}
-                      className="rounded-2xl bg-[#F7F7F9] hover:bg-[#EFEFF1] p-3 text-left cursor-pointer"
+                      className="rounded-2xl bg-[var(--t-surface-subtle)] hover:bg-[var(--t-surface-hover)] p-3 text-left cursor-pointer"
                     >
-                      <div className="text-xs font-bold text-[#16161A]">
+                      <div className="text-xs font-bold text-[var(--t-ink)]">
                         {pendingPayoutsCount} pending payout{pendingPayoutsCount === 1 ? "" : "s"}
                       </div>
-                      <div className="text-[11px] text-[#787885] mt-0.5">
+                      <div className="text-[11px] text-[var(--t-muted)] mt-0.5">
                         Open Payouts ledger
                       </div>
                     </button>
@@ -383,7 +400,7 @@ export function AppShell({
       </main>
 
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#18181B]/95 backdrop-blur-md border-t border-white/10 px-2 pt-2 pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[var(--t-shell)]/95 backdrop-blur-md border-t border-[var(--t-shell-border)] px-2 pt-2 pb-safe">
         <div className="flex items-center justify-around pb-1.5">
           {(
             [
@@ -399,7 +416,9 @@ export function AppShell({
                 key={tab.id}
                 onClick={() => onSelectTab(tab.id)}
                 className={`flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-bold transition-colors ${
-                  active ? "bg-white text-[#18181B]" : "text-white/70"
+                  active
+                    ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
+                    : "text-[var(--t-shell-muted)]"
                 }`}
               >
                 {tab.icon}
@@ -411,8 +430,8 @@ export function AppShell({
             onClick={() => setMoreOpen((v) => !v)}
             className={`flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-bold ${
               ["payouts", "analytics", "settings"].includes(activeTab)
-                ? "bg-white text-[#18181B]"
-                : "text-white/70"
+                ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
+                : "text-[var(--t-shell-muted)]"
             }`}
           >
             <MoreHorizontal className="h-[18px] w-[18px]" />
@@ -423,9 +442,12 @@ export function AppShell({
 
       {/* Mobile More Drawer */}
       {moreOpen && (
-        <div className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50" onClick={() => setMoreOpen(false)}>
+        <div
+          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50"
+          onClick={() => setMoreOpen(false)}
+        >
           <div
-            className="w-full rounded-t-[28px] bg-[#18181B] text-white p-5 pb-8 flex flex-col gap-2"
+            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)]"
             onClick={(e) => e.stopPropagation()}
           >
             {(
@@ -442,7 +464,9 @@ export function AppShell({
                   setMoreOpen(false);
                 }}
                 className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${
-                  activeTab === item.id ? "bg-[#D4F35E] text-[#18181B]" : "bg-white/5 text-white"
+                  activeTab === item.id
+                    ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
+                    : "bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)]"
                 }`}
               >
                 {item.icon}

@@ -1,5 +1,128 @@
 @import "tailwindcss";
 
+:root,
+:root[data-theme="obsidian"] {
+  --t-shell: #18181b;
+  --t-shell-ink: #ffffff;
+  --t-shell-muted: rgba(255, 255, 255, 0.72);
+  --t-shell-hover: rgba(255, 255, 255, 0.06);
+  --t-shell-border: rgba(255, 255, 255, 0.1);
+  --t-nav-active-bg: #ffffff;
+  --t-nav-active-ink: #18181b;
+  --t-nav-badge-bg: #d4f35e;
+  --t-nav-badge-ink: #18181b;
+
+  --t-canvas: #efeff1;
+  --t-surface: #ffffff;
+  --t-surface-subtle: #f7f7f9;
+  --t-surface-hover: #efeff1;
+  --t-surface-selected: #f3f3f6;
+  --t-ink: #16161a;
+  --t-muted: #787885;
+  --t-border: #e4e4e8;
+  --t-border-hover: #d4d4dc;
+  --t-divider: #efeff1;
+  --t-card-border: transparent;
+  --t-live-border: transparent;
+
+  --t-hero-bg: #1f1f23;
+  --t-hero-ink: #ffffff;
+  --t-hero-muted: rgba(255, 255, 255, 0.6);
+  --t-hero-control: rgba(255, 255, 255, 0.1);
+  --t-hero-control-hover: rgba(255, 255, 255, 0.18);
+  --t-hero-accent: #d4f35e;
+  --t-hero-accent-ink: #18181b;
+
+  --t-primary: #18181b;
+  --t-primary-hover: #2a2a2f;
+  --t-primary-ink: #ffffff;
+  --t-accent: #d4f35e;
+  --t-accent-hover: #c8eb45;
+  --t-accent-ink: #18181b;
+  --t-accent-soft: rgba(212, 243, 94, 0.35);
+  --t-accent-soft-ink: #16161a;
+  --t-secondary-accent: #b8b3f7;
+  --t-secondary-accent-ink: #16161a;
+
+  --t-sidecard-bg: #d4f35e;
+  --t-sidecard-ink: #18181b;
+  --t-sidecard-border: transparent;
+  --t-sidecard-btn-bg: #18181b;
+  --t-sidecard-btn-ink: #ffffff;
+
+  --t-success: #16161a;
+  --t-success-bg: #d4f35e;
+  --t-warning: #16161a;
+  --t-warning-bg: rgba(212, 243, 94, 0.6);
+  --t-danger: #dc2626;
+  --t-danger-bg: #fef2f2;
+  --t-info: #16161a;
+  --t-info-bg: #efeff1;
+  --t-passive: #787885;
+  --t-passive-bg: #efeff1;
+}
+
+:root[data-theme="nordic"] {
+  --t-shell: #ffffff;
+  --t-shell-ink: #16212c;
+  --t-shell-muted: #6c7a89;
+  --t-shell-hover: #f1f4f7;
+  --t-shell-border: #e4e9ee;
+  --t-nav-active-bg: #eef3fe;
+  --t-nav-active-ink: #2f6fed;
+  --t-nav-badge-bg: #2f6fed;
+  --t-nav-badge-ink: #ffffff;
+
+  --t-canvas: #f6f8fa;
+  --t-surface: #ffffff;
+  --t-surface-subtle: #f7f9fb;
+  --t-surface-hover: #f1f4f7;
+  --t-surface-selected: #f3f7ff;
+  --t-ink: #16212c;
+  --t-muted: #6c7a89;
+  --t-border: #e4e9ee;
+  --t-border-hover: #cbd5df;
+  --t-divider: #eef1f4;
+  --t-card-border: #e4e9ee;
+  --t-live-border: #dce6fb;
+
+  --t-hero-bg: #ffffff;
+  --t-hero-ink: #16212c;
+  --t-hero-muted: #6c7a89;
+  --t-hero-control: #f7f9fb;
+  --t-hero-control-hover: #f1f4f7;
+  --t-hero-accent: #2f6fed;
+  --t-hero-accent-ink: #ffffff;
+
+  --t-primary: #2f6fed;
+  --t-primary-hover: #2560d8;
+  --t-primary-ink: #ffffff;
+  --t-accent: #2f6fed;
+  --t-accent-hover: #2560d8;
+  --t-accent-ink: #ffffff;
+  --t-accent-soft: #eef3fe;
+  --t-accent-soft-ink: #2f6fed;
+  --t-secondary-accent: #2e7d61;
+  --t-secondary-accent-ink: #ffffff;
+
+  --t-sidecard-bg: #eef3fe;
+  --t-sidecard-ink: #16212c;
+  --t-sidecard-border: #dce6fb;
+  --t-sidecard-btn-bg: #2f6fed;
+  --t-sidecard-btn-ink: #ffffff;
+
+  --t-success: #2e7d61;
+  --t-success-bg: #e9f5f0;
+  --t-warning: #a66a12;
+  --t-warning-bg: #fdf4e7;
+  --t-danger: #c0453c;
+  --t-danger-bg: #fdeeec;
+  --t-info: #56657a;
+  --t-info-bg: #eff2f6;
+  --t-passive: #6c7a89;
+  --t-passive-bg: #f1f4f6;
+}
+
 @theme {
   --font-sans: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
   --color-shell: #18181b;
@@ -13,12 +136,31 @@
   --color-muted: #787885;
 }
 
+@theme inline {
+  --color-t-shell: var(--t-shell);
+  --color-t-canvas: var(--t-canvas);
+  --color-t-surface: var(--t-surface);
+  --color-t-surface-subtle: var(--t-surface-subtle);
+  --color-t-surface-hover: var(--t-surface-hover);
+  --color-t-surface-selected: var(--t-surface-selected);
+  --color-t-ink: var(--t-ink);
+  --color-t-muted: var(--t-muted);
+  --color-t-border: var(--t-border);
+  --color-t-border-hover: var(--t-border-hover);
+  --color-t-divider: var(--t-divider);
+  --color-t-primary: var(--t-primary);
+  --color-t-accent: var(--t-accent);
+  --color-t-accent-soft: var(--t-accent-soft);
+}
+
 @layer base {
   html,
   body,
   #root {
     min-height: 100%;
     font-family: var(--font-sans);
+    background-color: var(--t-shell);
+    color: var(--t-ink);
   }
 }
 

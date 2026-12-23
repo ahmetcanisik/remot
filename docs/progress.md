@@ -18,6 +18,12 @@ Active development branch: `dev` | Production release branch: `main`.
 
 ## Changelog
 
+### Unreleased (`dev`)
+- Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.
+- Added pure-TS earnings file parser (`.csv`, `.xlsx`, `.xml`, `.json`, `.pdf`) and multi-provider AI client (`OpenAI`, `Anthropic`, `Google Gemini`, `OpenRouter`, `Ollama`, `Custom`) supporting both AI Earnings Import (with editable review table & atomic platform/entry import) and the top-of-screen AI Chat Bar on Overview.
+- Added dual theme system (`Obsidian Lime` & `Nordic Calm`) via semantic CSS variables in `src/index.css`, theme-aware charts and shell, and a **Themes** section in Settings.
+- Simplified web version card to display version info only (disabled update checks and install banners on `web` while preserving Desktop & Android updaters).
+
 ### `v1.0.0` (Docs)
 - Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).
 - Added end-user `README.md` with install, auto-update, backup, and local development guides.

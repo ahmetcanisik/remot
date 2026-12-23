@@ -86,14 +86,14 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-[460px] rounded-[24px] bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-[#16161A]">
+          <h2 className="text-lg font-bold text-[var(--t-ink)]">
             {editingPlatform ? "Edit Platform" : "Add Platform"}
           </h2>
           <button
             onClick={onClose}
-            className="h-8 w-8 rounded-full bg-[#EFEFF1] hover:bg-[#E4E4E8] flex items-center justify-center cursor-pointer"
+            className="h-8 w-8 rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] flex items-center justify-center text-[var(--t-ink)] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -102,23 +102,23 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
         <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Name</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Name</span>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Outlier"
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
                 required
               />
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Sector</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Sector</span>
               <select
                 value={sector}
                 onChange={(e) => setSector(e.target.value as Sector)}
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 {SECTORS.map((s) => (
                   <option key={s} value={s}>
@@ -131,11 +131,11 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
 
           <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Billing</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Billing</span>
               <select
                 value={billingType}
                 onChange={(e) => setBillingType(e.target.value as BillingType)}
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 <option value="hourly">Hourly</option>
                 <option value="task">Per Task</option>
@@ -144,19 +144,19 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Rate ({sym})</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Rate ({sym})</span>
               <input
                 type="number"
                 step="0.01"
                 min="0"
                 value={defaultRate}
                 onChange={(e) => setDefaultRate(e.target.value)}
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium tabular-nums outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
               />
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Fee (%)</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Fee (%)</span>
               <input
                 type="number"
                 step="0.5"
@@ -164,18 +164,18 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
                 max="99"
                 value={feePercent}
                 onChange={(e) => setFeePercent(e.target.value)}
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3 py-2.5 text-sm font-medium tabular-nums outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Payout Cycle</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Payout Cycle</span>
               <select
                 value={payoutCycle}
                 onChange={(e) => setPayoutCycle(e.target.value as PayoutCycle)}
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 <option value="weekly">Weekly</option>
                 <option value="biweekly">Biweekly</option>
@@ -186,11 +186,11 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
             </label>
 
             <label className="flex flex-col gap-1.5">
-              <span className="text-xs font-semibold text-[#787885]">Status</span>
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Status</span>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as PlatformStatus)}
-                className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[#18181B]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 <option value="active">Active</option>
                 <option value="paused">Paused</option>
@@ -199,18 +199,18 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
           </div>
 
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-[#787885]">Portal URL</span>
+            <span className="text-xs font-semibold text-[var(--t-muted)]">Portal URL</span>
             <input
               type="url"
               value={portalUrl}
               onChange={(e) => setPortalUrl(e.target.value)}
               placeholder="https://app.outlier.ai"
-              className="rounded-2xl border border-[#E4E4E8] bg-[#F7F7F9] px-3.5 py-2.5 text-sm font-medium outline-none focus:border-[#18181B]"
+              className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
             />
           </label>
 
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-semibold text-[#787885]">Color</span>
+            <span className="text-xs font-semibold text-[var(--t-muted)]">Color</span>
             <div className="flex items-center gap-2.5">
               {COLOR_OPTIONS.map((c) => (
                 <button
@@ -218,7 +218,7 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
                   type="button"
                   onClick={() => setColor(c)}
                   className={`h-7 w-7 rounded-full transition-transform cursor-pointer ${
-                    color === c ? "ring-2 ring-offset-2 ring-[#18181B] scale-105" : ""
+                    color === c ? "ring-2 ring-offset-2 ring-[var(--t-primary)] scale-105" : ""
                   }`}
                   style={{ backgroundColor: PLATFORM_COLORS[c].hex }}
                   aria-label={c}
@@ -231,13 +231,13 @@ export function PlatformModal({ open, onClose, editingPlatform }: PlatformModalP
             <button
               type="button"
               onClick={onClose}
-              className="rounded-full bg-[#EFEFF1] hover:bg-[#E4E4E8] px-5 py-2.5 text-sm font-semibold text-[#16161A] cursor-pointer"
+              className="rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-5 py-2.5 text-sm font-semibold text-[var(--t-ink)] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded-full bg-[#18181B] hover:bg-[#2A2A2F] px-6 py-2.5 text-sm font-semibold text-white cursor-pointer"
+              className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
             >
               {editingPlatform ? "Save" : "Add"}
             </button>

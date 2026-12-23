@@ -40,6 +40,7 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
 
   const checkNow = useCallback(
     async (silent = false) => {
+      if (platform === "web") return;
       if (!silent) {
         setStatus("checking");
         setError(null);
@@ -60,7 +61,7 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [currentVersion]
+    [currentVersion, platform]
   );
 
   const installNow = useCallback(async () => {
@@ -85,11 +86,12 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
   }, [platform, updateInfo]);
 
   useEffect(() => {
+    if (platform === "web") return;
     const id = window.setTimeout(() => {
       void checkNow(true);
     }, 1500);
     return () => window.clearTimeout(id);
-  }, [checkNow]);
+  }, [checkNow, platform]);
 
   return (
     <UpdaterContext.Provider

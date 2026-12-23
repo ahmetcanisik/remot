@@ -98,6 +98,10 @@ export async function checkForAppUpdate(currentVersion: string): Promise<{
 }> {
   const platform = getRuntimePlatform();
 
+  if (platform === "web") {
+    return { available: false, update: null };
+  }
+
   if (platform === "desktop") {
     try {
       const { check } = await import("@tauri-apps/plugin-updater");
