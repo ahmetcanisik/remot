@@ -185,8 +185,14 @@ function RemotApp() {
 }
 
 function AppGate() {
-  const { session, currentUser, isLocked, pendingRecoveryCode, dismissRecoveryCode, signOut } =
-    useAuth();
+  const {
+    bootstrapping,
+    currentUser,
+    isLocked,
+    pendingRecoveryCode,
+    dismissRecoveryCode,
+    signOut,
+  } = useAuth();
   const [authInitialMode, setAuthInitialMode] = useState<AuthMode>("signin");
 
   useEffect(() => {
@@ -199,12 +205,20 @@ function AppGate() {
   }, []);
 
   useEffect(() => {
-    if (session && authInitialMode !== "signin") {
+    if (currentUser && authInitialMode !== "signin") {
       setAuthInitialMode("signin");
     }
-  }, [session, authInitialMode]);
+  }, [currentUser, authInitialMode]);
 
-  if (!session || !currentUser) {
+  if (bootstrapping) {
+    return (
+      <div className="min-h-screen bg-[var(--t-canvas)] flex items-center justify-center">
+        <div className="h-6 w-6 rounded-full border-2 border-[var(--t-border)] border-t-[var(--t-primary)] animate-spin" />
+      </div>
+    );
+  }
+
+  if (!currentUser) {
     return <AuthPage initialMode={authInitialMode} />;
   }
 
@@ -223,7 +237,7 @@ function AppGate() {
       <LockScreen
         onForgotPassword={() => {
           setAuthInitialMode("recovery");
-          signOut(currentUser.email);
+          void signOut(currentUser.email);
         }}
       />
     );
@@ -232,8 +246,10 @@ function AppGate() {
   return (
     <AppProvider
       key={currentUser.id}
+      accountId={currentUser.id}
       storageKey={getWorkspaceStorageKey(currentUser.id)}
       accountProfile={{ name: currentUser.name, email: currentUser.email }}
+      cloudSyncEnabled={!currentUser.isLocalDevAdmin}
     >
       <RemotApp />
     </AppProvider>

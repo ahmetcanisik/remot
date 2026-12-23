@@ -18,7 +18,6 @@ import {
   Search,
   Settings,
   Square,
-  UserPlus,
   Wallet,
 } from "lucide-react";
 import { AVATAR_COLORS, type NavTab } from "../../types";
@@ -77,8 +76,8 @@ export function AppShell({
   children,
   update,
 }: AppShellProps) {
-  const { state, stopAndSaveTimer } = useApp();
-  const { accounts, currentUser, lockWorkspace, signOut } = useAuth();
+  const { state, syncStatus, stopAndSaveTimer } = useApp();
+  const { currentUser, lockWorkspace, signOut } = useAuth();
   const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? "default");
   const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
   const [bellOpen, setBellOpen] = useState(false);
@@ -207,7 +206,15 @@ export function AppShell({
         color: (AVATAR_COLORS[currentUser.avatarColor] ?? AVATAR_COLORS.obsidian).ink,
       }
     : undefined;
-  const otherAccounts = accounts.filter((a) => a.id !== currentUser?.id);
+
+  const syncDotClass =
+    syncStatus === "synced"
+      ? "bg-emerald-500"
+      : syncStatus === "syncing"
+      ? "bg-amber-400 animate-pulse"
+      : syncStatus === "offline"
+      ? "bg-red-400"
+      : "bg-transparent";
 
   const timerPlatform = state.platforms.find((p) => p.id === state.timer?.platformId);
   const bellCount = pendingPayoutsCount + (update?.availableVersion ? 1 : 0);
@@ -260,54 +267,11 @@ export function AppShell({
             Lock Workspace
           </button>
 
-          {otherAccounts.length > 0 && (
-            <div className="border-t border-[var(--t-divider)] pt-1.5 mt-1 flex flex-col gap-1">
-              <div className="px-3 text-[10px] font-bold uppercase tracking-wide text-[var(--t-muted)]">
-                Switch Account
-              </div>
-              {otherAccounts.slice(0, 3).map((acc) => {
-                const c = AVATAR_COLORS[acc.avatarColor] ?? AVATAR_COLORS.obsidian;
-                return (
-                  <button
-                    key={acc.id}
-                    type="button"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      signOut(acc.email);
-                    }}
-                    className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-2.5 py-1.5 text-left cursor-pointer"
-                  >
-                    <span
-                      className="h-6 w-6 rounded-full flex items-center justify-center text-[9px] font-extrabold shrink-0"
-                      style={{ backgroundColor: c.hex, color: c.ink }}
-                    >
-                      {getInitials(acc.name)}
-                    </span>
-                    <span className="text-xs font-semibold text-[var(--t-ink)] truncate">
-                      {acc.name}
-                    </span>
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountMenuOpen(false);
-                  signOut();
-                }}
-                className="flex items-center gap-2 rounded-xl hover:bg-[var(--t-surface-hover)] px-3 py-1.5 text-[11px] font-semibold text-[var(--t-muted)] cursor-pointer"
-              >
-                <UserPlus className="h-3 w-3" />
-                Add Account
-              </button>
-            </div>
-          )}
-
           <button
             type="button"
             onClick={() => {
               setAccountMenuOpen(false);
-              signOut();
+              void signOut();
             }}
             className="mt-1 border-t border-[var(--t-divider)] pt-2 flex items-center gap-2.5 rounded-xl hover:bg-[var(--t-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
           >
@@ -605,6 +569,12 @@ export function AppShell({
               <div className="text-left leading-tight">
                 <div className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--t-ink)]">
                   {displayName}
+                  {syncStatus !== "idle" && (
+                    <span
+                      title={`Sync: ${syncStatus}`}
+                      className={`h-2 w-2 rounded-full ${syncDotClass}`}
+                    />
+                  )}
                   <ChevronDown className="h-3.5 w-3.5 text-[var(--t-muted)]" />
                 </div>
                 <div className="text-[11px] font-medium text-[var(--t-muted)]">

@@ -157,34 +157,38 @@ export const PLATFORM_COLORS: Record<
 
 export type AvatarColor = "obsidian" | "lime" | "lavender" | "blue" | "emerald" | "rose";
 
-export type PasswordAlgo = "pbkdf2-sha256-v1" | "sha256-fallback-v1";
+export type UserRole = "user" | "admin";
 
 export interface UserAccount {
   id: string;
   name: string;
   email: string;
-  passwordHash: string;
-  passwordSalt: string;
-  passwordAlgo: PasswordAlgo;
-  recoveryHash: string;
-  recoverySalt: string;
+  role: UserRole;
   avatarColor: AvatarColor;
+  avatarUrl?: string;
+  hasPassword: boolean;
+  googleLinked: boolean;
   createdAt: string;
   updatedAt: string;
   lastLoginAt: string;
+  isLocalDevAdmin?: boolean;
 }
 
-export interface AuthSession {
-  accountId: string;
-  locked: boolean;
-  remember: boolean;
+export interface ActiveSessionInfo {
+  id: string;
+  platform: string;
+  userAgent: string;
   createdAt: string;
+  lastUsedAt: string;
+  current: boolean;
 }
 
-export interface AccountRegistry {
-  version: 1;
-  accounts: UserAccount[];
+export interface AuthProviders {
+  googleEnabled: boolean;
+  localAdminEnabled: boolean;
 }
+
+export type SyncStatus = "idle" | "syncing" | "synced" | "offline";
 
 export const AVATAR_COLORS: Record<AvatarColor, { label: string; hex: string; ink: string }> = {
   obsidian: { label: "Obsidian", hex: "#18181B", ink: "#FFFFFF" },

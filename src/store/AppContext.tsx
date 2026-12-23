@@ -1,16 +1,23 @@
-import React, { createContext, useContext, useEffect, useReducer } from "react";
+import React, { createContext, useContext, useEffect, useReducer, useRef, useState } from "react";
 import type {
   ActiveTimer,
   AppState,
   ExtractedImportItem,
   Platform,
   PlatformColor,
+  SyncStatus,
   UserSettings,
   WorkEntry,
   WorkStatus,
 } from "../types";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PLATFORM_PRESETS } from "../data/seed";
-import { LEGACY_STATE_KEY, saveLastTheme } from "../lib/auth";
+import { api } from "../lib/api";
+import {
+  LEGACY_STATE_KEY,
+  loadLocalAiKey,
+  saveLastTheme,
+  saveLocalAiKey,
+} from "../lib/auth";
 
 const COLOR_CYCLE: PlatformColor[] = ["lavender", "charcoal", "lime", "indigo", "slate", "emerald"];
 
@@ -230,6 +237,7 @@ export function getTimerElapsedMs(timer: ActiveTimer | null): number {
 
 interface AppContextValue {
   state: AppState;
+  syncStatus: SyncStatus;
   addPlatform: (p: Omit<Platform, "id" | "createdAt">) => void;
   updatePlatform: (p: Platform) => void;
   deletePlatform: (id: string) => void;
@@ -257,27 +265,145 @@ const AppContext = createContext<AppContextValue | null>(null);
 interface AppProviderProps {
   children: React.ReactNode;
   storageKey?: string;
+  accountId?: string;
   accountProfile?: { name: string; email: string } | null;
+  cloudSyncEnabled?: boolean;
 }
 
 export function AppProvider({
   children,
   storageKey = LEGACY_STATE_KEY,
+  accountId,
   accountProfile = null,
+  cloudSyncEnabled = false,
 }: AppProviderProps) {
-  const [state, dispatch] = useReducer(
-    reducer,
-    undefined,
-    () => loadInitialState(storageKey, accountProfile)
+  const [state, dispatch] = useReducer(reducer, undefined, () => {
+    const initial = loadInitialState(storageKey, accountProfile);
+    if (accountId) {
+      const localKey = loadLocalAiKey(accountId);
+      if (localKey) initial.settings.ai.apiKey = localKey;
+    }
+    return initial;
+  });
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(
+    cloudSyncEnabled ? "syncing" : "idle"
   );
+  const hydratedRef = useRef(!cloudSyncEnabled);
+  const skipNextPushRef = useRef(false);
+  const pushTimerRef = useRef<number | null>(null);
 
+  // Persist local cache & keep AI API key strictly local-only
   useEffect(() => {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(state));
+      const toCache: AppState = accountId
+        ? {
+            ...state,
+            settings: {
+              ...state.settings,
+              ai: { ...state.settings.ai, apiKey: "" },
+            },
+          }
+        : state;
+      localStorage.setItem(storageKey, JSON.stringify(toCache));
+      if (accountId) {
+        saveLocalAiKey(accountId, state.settings.ai.apiKey);
+      }
     } catch {
       // Ignore storage quota errors
     }
-  }, [state, storageKey]);
+  }, [state, storageKey, accountId]);
+
+  // Initial pull from cloud API before enabling debounced pushes
+  useEffect(() => {
+    if (!cloudSyncEnabled) {
+      hydratedRef.current = true;
+      setSyncStatus("idle");
+      return;
+    }
+
+    let active = true;
+    setSyncStatus("syncing");
+    void api
+      .getWorkspace()
+      .then((remote) => {
+        if (!active) return;
+        const localKey = accountId ? loadLocalAiKey(accountId) : "";
+        const merged = normalizeState(
+          {
+            platforms: remote.platforms,
+            entries: remote.entries,
+            timer: remote.timer,
+            settings: {
+              ...remote.settings,
+              name: accountProfile?.name ?? state.settings.name,
+              email: accountProfile?.email ?? state.settings.email,
+              ai: {
+                ...DEFAULT_AI_SETTINGS,
+                ...remote.settings.ai,
+                apiKey: localKey,
+              },
+            },
+            setupCompleted: remote.setupCompleted,
+          },
+          false
+        );
+        skipNextPushRef.current = true;
+        hydratedRef.current = true;
+        dispatch({ type: "REPLACE_STATE", payload: merged });
+        setSyncStatus("synced");
+      })
+      .catch(() => {
+        if (!active) return;
+        hydratedRef.current = true;
+        setSyncStatus("offline");
+      });
+
+    return () => {
+      active = false;
+    };
+    // Run once per mounted account workspace
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudSyncEnabled, storageKey]);
+
+  // Debounced cloud push (AI API key stripped before sending!)
+  useEffect(() => {
+    if (!cloudSyncEnabled || !hydratedRef.current) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+
+    if (pushTimerRef.current !== null) {
+      window.clearTimeout(pushTimerRef.current);
+    }
+
+    setSyncStatus("syncing");
+    pushTimerRef.current = window.setTimeout(() => {
+      const { apiKey: _ignoredKey, ...safeAi } = state.settings.ai;
+      void api
+        .saveWorkspace({
+          platforms: state.platforms,
+          entries: state.entries,
+          timer: state.timer,
+          settings: {
+            currency: state.settings.currency,
+            monthlyGoal: state.settings.monthlyGoal,
+            weeklyHoursGoal: state.settings.weeklyHoursGoal,
+            theme: state.settings.theme,
+            ai: safeAi,
+          },
+          setupCompleted: state.setupCompleted,
+        })
+        .then(() => setSyncStatus("synced"))
+        .catch(() => setSyncStatus("offline"));
+    }, 800);
+
+    return () => {
+      if (pushTimerRef.current !== null) {
+        window.clearTimeout(pushTimerRef.current);
+      }
+    };
+  }, [state, cloudSyncEnabled]);
 
   useEffect(() => {
     const theme = state.settings.theme === "nordic" ? "nordic" : "obsidian";
@@ -425,6 +551,7 @@ export function AppProvider({
 
   const value: AppContextValue = {
     state,
+    syncStatus,
     addPlatform: (p) => dispatch({ type: "ADD_PLATFORM", payload: p }),
     updatePlatform: (p) => dispatch({ type: "UPDATE_PLATFORM", payload: p }),
     deletePlatform: (id) => dispatch({ type: "DELETE_PLATFORM", payload: id }),

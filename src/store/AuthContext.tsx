@@ -1,28 +1,23 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type {
-  AccountRegistry,
-  AuthSession,
+  ActiveSessionInfo,
+  AuthProviders,
   AvatarColor,
   UserAccount,
 } from "../types";
+import { api, ApiError, getApiBaseUrl, refreshAuthSession } from "../lib/api";
+import { isTauri, openExternalUrl } from "../lib/updater";
 import {
-  ACCOUNTS_STORAGE_KEY,
-  SESSION_LOCAL_KEY,
+  LOCAL_DEV_SESSION_KEY,
+  createLocalDevAdminFallbackUser,
   deleteAccountWorkspace,
   evaluatePasswordStrength,
-  generateAccountId,
-  generateRecoveryCode,
-  generateSalt,
-  hashSecret,
-  initializeAccountWorkspace,
-  loadAccountRegistry,
-  loadActiveSession,
+  getLocalDevAdminCredentials,
+  isLocalDevEnvironment,
+  loadLockState,
   normalizeEmail,
-  normalizeRecoveryCode,
-  saveAccountRegistry,
-  saveActiveSession,
+  saveLockState,
   validateEmail,
-  verifySecret,
 } from "../lib/auth";
 
 export interface AuthResult {
@@ -61,466 +56,515 @@ export interface UpdateProfileInput {
 }
 
 interface AuthContextValue {
-  accounts: UserAccount[];
-  session: AuthSession | null;
+  bootstrapping: boolean;
   currentUser: UserAccount | null;
   isLocked: boolean;
   isAuthenticated: boolean;
+  providers: AuthProviders;
+  googlePending: boolean;
   pendingRecoveryCode: string | null;
   prefillEmail: string;
+  authError: string | null;
   signUp: (input: SignUpInput) => Promise<AuthResult>;
   signIn: (input: SignInInput) => Promise<AuthResult>;
-  signOut: (nextPrefillEmail?: string) => void;
+  signInWithGoogle: () => Promise<AuthResult>;
+  cancelGoogleSignIn: () => void;
+  signInAsLocalAdmin: () => Promise<AuthResult>;
+  signOut: (nextPrefillEmail?: string) => Promise<void>;
   lockWorkspace: () => void;
   unlockWorkspace: (password: string) => Promise<AuthResult>;
   resetPasswordWithRecovery: (input: ResetPasswordInput) => Promise<RecoveryResetResult>;
-  updateProfile: (input: UpdateProfileInput) => AuthResult;
+  updateProfile: (input: UpdateProfileInput) => Promise<AuthResult>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<AuthResult>;
   regenerateRecoveryCode: (currentPassword: string) => Promise<RecoveryResetResult>;
-  deleteAccount: (currentPassword: string) => Promise<AuthResult>;
+  listSessions: () => Promise<ActiveSessionInfo[]>;
+  revokeSession: (sessionId: string) => Promise<AuthResult>;
+  revokeOtherSessions: () => Promise<AuthResult>;
+  deleteAccount: (input: { password?: string; confirmation?: string }) => Promise<AuthResult>;
   dismissRecoveryCode: () => void;
   clearPrefillEmail: () => void;
+  clearAuthError: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [registry, setRegistry] = useState<AccountRegistry>(() => loadAccountRegistry());
-  const [session, setSession] = useState<AuthSession | null>(() => {
-    const initialRegistry = loadAccountRegistry();
-    return loadActiveSession(initialRegistry);
+  const [bootstrapping, setBootstrapping] = useState(true);
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
+  const [providers, setProviders] = useState<AuthProviders>({
+    googleEnabled: false,
+    localAdminEnabled: false,
   });
+  const [googlePending, setGooglePending] = useState(false);
   const [pendingRecoveryCode, setPendingRecoveryCode] = useState<string | null>(null);
-  const [prefillEmail, setPrefillEmail] = useState<string>("");
+  const [prefillEmail, setPrefillEmail] = useState("");
+  const [authError, setAuthError] = useState<string | null>(null);
+  const googlePollTimerRef = useRef<number | null>(null);
 
-  const persistRegistry = useCallback((next: AccountRegistry) => {
-    setRegistry(next);
-    saveAccountRegistry(next);
-  }, []);
-
-  const persistSession = useCallback((next: AuthSession | null) => {
-    setSession(next);
-    saveActiveSession(next);
+  const stopGooglePoll = useCallback(() => {
+    if (googlePollTimerRef.current !== null) {
+      window.clearInterval(googlePollTimerRef.current);
+      googlePollTimerRef.current = null;
+    }
+    setGooglePending(false);
   }, []);
 
   useEffect(() => {
-    const handleStorage = (event: StorageEvent) => {
-      if (event.key === ACCOUNTS_STORAGE_KEY) {
-        const nextRegistry = loadAccountRegistry();
-        setRegistry(nextRegistry);
-        setSession((prev) => {
-          if (!prev || !prev.accountId) return prev;
-          return nextRegistry.accounts.some((a) => a.id === prev.accountId) ? prev : null;
-        });
-      } else if (event.key === SESSION_LOCAL_KEY) {
-        const nextRegistry = loadAccountRegistry();
-        setSession(loadActiveSession(nextRegistry));
+    return () => stopGooglePoll();
+  }, [stopGooglePoll]);
+
+  // Bootstrap session + handle Web Google OAuth callback + fetch providers
+  useEffect(() => {
+    let active = true;
+
+    const bootstrap = async () => {
+      try {
+        const providerInfo = await api.getProviders().catch(() => ({
+          googleEnabled: false,
+          localAdminEnabled: false,
+        }));
+        if (active) setProviders(providerInfo);
+
+        // Handle Web Google OAuth single-use handoff code in URL
+        const params = new URLSearchParams(window.location.search);
+        const oauthCode = params.get("oauth_code");
+        if (oauthCode) {
+          params.delete("oauth_code");
+          const cleanSearch = params.toString();
+          const cleanUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ""}${window.location.hash}`;
+          window.history.replaceState({}, "", cleanUrl);
+          try {
+            const auth = await api.exchangeGoogleCode(oauthCode);
+            if (!active) return;
+            setCurrentUser(auth.user);
+            setIsLocked(false);
+            saveLockState(auth.user.id, false);
+            return;
+          } catch (err) {
+            if (active) {
+              setAuthError(err instanceof Error ? err.message : "Google Sign-In failed.");
+            }
+          }
+        }
+
+        // Check local-dev offline admin session if running locally in DEV
+        if (import.meta.env.DEV && isLocalDevEnvironment()) {
+          if (localStorage.getItem(LOCAL_DEV_SESSION_KEY) === "1") {
+            const localAdmin = createLocalDevAdminFallbackUser();
+            if (localAdmin && active) {
+              setCurrentUser(localAdmin);
+              setIsLocked(loadLockState(localAdmin.id));
+              return;
+            }
+          }
+        }
+
+        // Try refreshing cloud session (HttpOnly cookie on Web, stored RT on Tauri)
+        const refreshed = await refreshAuthSession();
+        if (refreshed && active) {
+          setCurrentUser(refreshed.user);
+          setIsLocked(loadLockState(refreshed.user.id));
+        }
+      } finally {
+        if (active) setBootstrapping(false);
       }
     };
-    window.addEventListener("storage", handleStorage);
-    return () => window.removeEventListener("storage", handleStorage);
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const accounts = useMemo(
-    () =>
-      [...registry.accounts].sort((a, b) =>
-        b.lastLoginAt.localeCompare(a.lastLoginAt)
-      ),
-    [registry.accounts]
-  );
+  const signUp = useCallback(async (input: SignUpInput): Promise<AuthResult> => {
+    const cleanName = input.name.trim();
+    const cleanEmail = normalizeEmail(input.email);
+    if (cleanName.length < 2) {
+      return { ok: false, error: "Name must be at least 2 characters." };
+    }
+    if (!validateEmail(cleanEmail)) {
+      return { ok: false, error: "Enter a valid email address." };
+    }
+    const strength = evaluatePasswordStrength(input.password);
+    if (!strength.valid) {
+      return { ok: false, error: strength.reason ?? "Choose a stronger password." };
+    }
 
-  const currentUser = useMemo(() => {
-    if (!session || !session.accountId) return null;
-    return registry.accounts.find((a) => a.id === session.accountId) ?? null;
-  }, [registry.accounts, session]);
-
-  const isLocked = Boolean(session && session.locked && currentUser);
-  const isAuthenticated = Boolean(currentUser);
-
-  const signUp = useCallback(
-    async (input: SignUpInput): Promise<AuthResult> => {
-      const cleanName = input.name.trim();
-      const cleanEmail = normalizeEmail(input.email);
-      if (cleanName.length < 2) {
-        return { ok: false, error: "Name must be at least 2 characters." };
-      }
-      if (!validateEmail(cleanEmail)) {
-        return { ok: false, error: "Enter a valid email address." };
-      }
-      if (registry.accounts.some((a) => normalizeEmail(a.email) === cleanEmail)) {
-        return { ok: false, error: "An account with this email already exists." };
-      }
-      const strength = evaluatePasswordStrength(input.password);
-      if (!strength.valid) {
-        return { ok: false, error: strength.reason ?? "Choose a stronger password." };
-      }
-
-      const passwordSalt = generateSalt();
-      const recoverySalt = generateSalt();
-      const recoveryCode = generateRecoveryCode();
-      const [{ hash: passwordHash, algo: passwordAlgo }, { hash: recoveryHash }] =
-        await Promise.all([
-          hashSecret(input.password, passwordSalt),
-          hashSecret(normalizeRecoveryCode(recoveryCode), recoverySalt),
-        ]);
-
-      const now = new Date().toISOString();
-      const account: UserAccount = {
-        id: generateAccountId(),
+    try {
+      const data = await api.register({
         name: cleanName,
         email: cleanEmail,
-        passwordHash,
-        passwordSalt,
-        passwordAlgo,
-        recoveryHash,
-        recoverySalt,
+        password: input.password,
         avatarColor: input.avatarColor ?? "obsidian",
-        createdAt: now,
-        updatedAt: now,
-        lastLoginAt: now,
-      };
-
-      initializeAccountWorkspace(account.id, cleanName, cleanEmail);
-
-      const nextRegistry: AccountRegistry = {
-        version: 1,
-        accounts: [...registry.accounts, account],
-      };
-
-      persistRegistry(nextRegistry);
-      persistSession({
-        accountId: account.id,
-        locked: false,
         remember: input.remember ?? true,
-        createdAt: now,
       });
-      setPendingRecoveryCode(recoveryCode);
+      setCurrentUser(data.user);
+      setIsLocked(false);
+      saveLockState(data.user.id, false);
+      setPendingRecoveryCode(data.recoveryCode ?? null);
       setPrefillEmail("");
+      setAuthError(null);
       return { ok: true };
-    },
-    [persistRegistry, persistSession, registry]
-  );
-
-  const signIn = useCallback(
-    async (input: SignInInput): Promise<AuthResult> => {
-      const cleanEmail = normalizeEmail(input.email);
-      if (!cleanEmail || !input.password) {
-        return { ok: false, error: "Enter your email and password." };
-      }
-      const account = registry.accounts.find((a) => normalizeEmail(a.email) === cleanEmail);
-      if (!account) {
-        return { ok: false, error: "Invalid email or password." };
-      }
-      const valid = await verifySecret(
-        input.password,
-        account.passwordHash,
-        account.passwordSalt,
-        account.passwordAlgo
-      );
-      if (!valid) {
-        return { ok: false, error: "Invalid email or password." };
-      }
-
-      const now = new Date().toISOString();
-      const nextRegistry: AccountRegistry = {
-        ...registry,
-        accounts: registry.accounts.map((a) =>
-          a.id === account.id ? { ...a, lastLoginAt: now, updatedAt: now } : a
-        ),
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof ApiError ? err.message : "Could not reach server.",
       };
-      persistRegistry(nextRegistry);
-      persistSession({
-        accountId: account.id,
-        locked: false,
+    }
+  }, []);
+
+  const signIn = useCallback(async (input: SignInInput): Promise<AuthResult> => {
+    const cleanEmail = normalizeEmail(input.email);
+    if (!cleanEmail || !input.password) {
+      return { ok: false, error: "Enter your email and password." };
+    }
+
+    try {
+      const data = await api.login({
+        email: cleanEmail,
+        password: input.password,
         remember: input.remember ?? true,
-        createdAt: now,
       });
+      if (import.meta.env.DEV) {
+        localStorage.removeItem(LOCAL_DEV_SESSION_KEY);
+      }
+      setCurrentUser(data.user);
+      setIsLocked(false);
+      saveLockState(data.user.id, false);
       setPendingRecoveryCode(null);
       setPrefillEmail("");
+      setAuthError(null);
       return { ok: true };
-    },
-    [persistRegistry, persistSession, registry]
-  );
+    } catch (err) {
+      // Strictly local-dev fallback if local API server isn't running
+      if (import.meta.env.DEV && isLocalDevEnvironment()) {
+        const devCreds = getLocalDevAdminCredentials();
+        if (
+          devCreds &&
+          cleanEmail === devCreds.email &&
+          input.password === devCreds.password &&
+          !(err instanceof ApiError && (err.status === 401 || err.status === 423))
+        ) {
+          const localAdmin = createLocalDevAdminFallbackUser();
+          if (localAdmin) {
+            localStorage.setItem(LOCAL_DEV_SESSION_KEY, "1");
+            setCurrentUser(localAdmin);
+            setIsLocked(false);
+            saveLockState(localAdmin.id, false);
+            setPendingRecoveryCode(null);
+            setAuthError(null);
+            return { ok: true };
+          }
+        }
+      }
+      return {
+        ok: false,
+        error: err instanceof ApiError ? err.message : "Could not reach server.",
+      };
+    }
+  }, []);
+
+  const signInAsLocalAdmin = useCallback(async (): Promise<AuthResult> => {
+    if (!import.meta.env.DEV || !isLocalDevEnvironment()) {
+      return { ok: false, error: "Unavailable outside local development." };
+    }
+    const creds = getLocalDevAdminCredentials();
+    if (!creds) return { ok: false, error: "Unavailable outside local development." };
+    return signIn({ email: creds.email, password: creds.password, remember: true });
+  }, [signIn]);
+
+  const signInWithGoogle = useCallback(async (): Promise<AuthResult> => {
+    setAuthError(null);
+    if (!isTauri()) {
+      const base = getApiBaseUrl();
+      const origin = encodeURIComponent(window.location.origin);
+      window.location.assign(`${base}/api/v1/auth/google/start?origin=${origin}`);
+      return { ok: true };
+    }
+
+    stopGooglePoll();
+    try {
+      const { authUrl, pollToken } = await api.initGoogleOAuth();
+      setGooglePending(true);
+      await openExternalUrl(authUrl);
+
+      let attempts = 0;
+      googlePollTimerRef.current = window.setInterval(() => {
+        attempts += 1;
+        if (attempts > 100) {
+          stopGooglePoll();
+          setAuthError("Google Sign-In timed out.");
+          return;
+        }
+        void api
+          .pollGoogleOAuth(pollToken)
+          .then(async (poll) => {
+            if (poll.status === "expired") {
+              stopGooglePoll();
+              setAuthError("Google Sign-In session expired.");
+              return;
+            }
+            if (poll.status === "ready" && poll.handoffCode) {
+              stopGooglePoll();
+              const data = await api.exchangeGoogleCode(poll.handoffCode);
+              setCurrentUser(data.user);
+              setIsLocked(false);
+              saveLockState(data.user.id, false);
+              setAuthError(null);
+            }
+          })
+          .catch(() => {
+            // Keep polling on transient network blip
+          });
+      }, 1800);
+
+      return { ok: true };
+    } catch (err) {
+      stopGooglePoll();
+      return {
+        ok: false,
+        error: err instanceof ApiError ? err.message : "Google Sign-In unavailable.",
+      };
+    }
+  }, [stopGooglePoll]);
 
   const signOut = useCallback(
-    (nextPrefillEmail?: string) => {
-      persistSession(null);
+    async (nextPrefillEmail?: string) => {
+      stopGooglePoll();
+      if (currentUser?.id) {
+        saveLockState(currentUser.id, false);
+      }
+      if (import.meta.env.DEV) {
+        localStorage.removeItem(LOCAL_DEV_SESSION_KEY);
+      }
+      if (!currentUser?.isLocalDevAdmin) {
+        await api.logout();
+      }
+      setCurrentUser(null);
+      setIsLocked(false);
       setPendingRecoveryCode(null);
       setPrefillEmail(nextPrefillEmail ? normalizeEmail(nextPrefillEmail) : "");
     },
-    [persistSession]
+    [currentUser?.id, currentUser?.isLocalDevAdmin, stopGooglePoll]
   );
 
   const lockWorkspace = useCallback(() => {
-    if (!session || !currentUser) return;
-    persistSession({ ...session, locked: true });
-  }, [currentUser, persistSession, session]);
+    if (!currentUser) return;
+    setIsLocked(true);
+    saveLockState(currentUser.id, true);
+  }, [currentUser]);
 
   const unlockWorkspace = useCallback(
     async (password: string): Promise<AuthResult> => {
-      if (!currentUser || !session) {
-        return { ok: false, error: "No active account." };
-      }
-      if (!password) {
-        return { ok: false, error: "Enter your password." };
-      }
-      const valid = await verifySecret(
-        password,
-        currentUser.passwordHash,
-        currentUser.passwordSalt,
-        currentUser.passwordAlgo
-      );
-      if (!valid) {
+      if (!currentUser) return { ok: false, error: "No active account." };
+      if (!password) return { ok: false, error: "Enter your password." };
+
+      if (import.meta.env.DEV && currentUser.isLocalDevAdmin) {
+        const creds = getLocalDevAdminCredentials();
+        if (creds && password === creds.password) {
+          setIsLocked(false);
+          saveLockState(currentUser.id, false);
+          return { ok: true };
+        }
         return { ok: false, error: "Incorrect password." };
       }
-      persistSession({ ...session, locked: false });
-      return { ok: true };
+
+      try {
+        await api.verifyPassword(password);
+        setIsLocked(false);
+        saveLockState(currentUser.id, false);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof ApiError ? err.message : "Could not verify password.",
+        };
+      }
     },
-    [currentUser, persistSession, session]
+    [currentUser]
   );
 
   const resetPasswordWithRecovery = useCallback(
     async (input: ResetPasswordInput): Promise<RecoveryResetResult> => {
       const cleanEmail = normalizeEmail(input.email);
-      const cleanCode = normalizeRecoveryCode(input.recoveryCode);
       if (!validateEmail(cleanEmail)) {
         return { ok: false, error: "Enter a valid email address." };
-      }
-      if (cleanCode.length < 12) {
-        return { ok: false, error: "Enter your full recovery code." };
       }
       const strength = evaluatePasswordStrength(input.newPassword);
       if (!strength.valid) {
         return { ok: false, error: strength.reason ?? "Choose a stronger password." };
       }
-
-      const account = registry.accounts.find((a) => normalizeEmail(a.email) === cleanEmail);
-      if (!account) {
-        return { ok: false, error: "Invalid email or recovery code." };
+      try {
+        const res = await api.recoverPassword({
+          email: cleanEmail,
+          recoveryCode: input.recoveryCode,
+          newPassword: input.newPassword,
+        });
+        setPrefillEmail(cleanEmail);
+        return { ok: true, newRecoveryCode: res.newRecoveryCode };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof ApiError ? err.message : "Could not reset password.",
+        };
       }
-      const validCode = await verifySecret(
-        cleanCode,
-        account.recoveryHash,
-        account.recoverySalt,
-        account.passwordAlgo
-      );
-      if (!validCode) {
-        return { ok: false, error: "Invalid email or recovery code." };
-      }
-
-      const newPasswordSalt = generateSalt();
-      const newRecoverySalt = generateSalt();
-      const newRecoveryCode = generateRecoveryCode();
-      const [{ hash: newPasswordHash, algo: newAlgo }, { hash: newRecoveryHash }] =
-        await Promise.all([
-          hashSecret(input.newPassword, newPasswordSalt),
-          hashSecret(normalizeRecoveryCode(newRecoveryCode), newRecoverySalt),
-        ]);
-
-      const now = new Date().toISOString();
-      const nextRegistry: AccountRegistry = {
-        ...registry,
-        accounts: registry.accounts.map((a) =>
-          a.id === account.id
-            ? {
-                ...a,
-                passwordHash: newPasswordHash,
-                passwordSalt: newPasswordSalt,
-                passwordAlgo: newAlgo,
-                recoveryHash: newRecoveryHash,
-                recoverySalt: newRecoverySalt,
-                updatedAt: now,
-              }
-            : a
-        ),
-      };
-      persistRegistry(nextRegistry);
-      setPrefillEmail(cleanEmail);
-      return { ok: true, newRecoveryCode };
     },
-    [persistRegistry, registry]
+    []
   );
 
   const updateProfile = useCallback(
-    (input: UpdateProfileInput): AuthResult => {
-      if (!currentUser) {
-        return { ok: false, error: "Sign in to edit account profile." };
-      }
-      const nextName = input.name !== undefined ? input.name.trim() : currentUser.name;
-      const nextEmail =
-        input.email !== undefined ? normalizeEmail(input.email) : currentUser.email;
-      const nextColor = input.avatarColor ?? currentUser.avatarColor;
+    async (input: UpdateProfileInput): Promise<AuthResult> => {
+      if (!currentUser) return { ok: false, error: "Not signed in." };
 
-      if (nextName.length < 2) {
-        return { ok: false, error: "Name must be at least 2 characters." };
-      }
-      if (!validateEmail(nextEmail)) {
-        return { ok: false, error: "Enter a valid email address." };
-      }
-      const duplicate = registry.accounts.some(
-        (a) => a.id !== currentUser.id && normalizeEmail(a.email) === nextEmail
-      );
-      if (duplicate) {
-        return { ok: false, error: "This email is already used by another account." };
-      }
-
-      const now = new Date().toISOString();
-      const nextRegistry: AccountRegistry = {
-        ...registry,
-        accounts: registry.accounts.map((a) =>
-          a.id === currentUser.id
+      if (import.meta.env.DEV && currentUser.isLocalDevAdmin) {
+        setCurrentUser((prev) =>
+          prev
             ? {
-                ...a,
-                name: nextName,
-                email: nextEmail,
-                avatarColor: nextColor,
-                updatedAt: now,
+                ...prev,
+                name: input.name?.trim() || prev.name,
+                email: input.email ? normalizeEmail(input.email) : prev.email,
+                avatarColor: input.avatarColor ?? prev.avatarColor,
+                updatedAt: new Date().toISOString(),
               }
-            : a
-        ),
-      };
-      persistRegistry(nextRegistry);
-      return { ok: true };
+            : prev
+        );
+        return { ok: true };
+      }
+
+      try {
+        const { user } = await api.updateMe(input);
+        setCurrentUser(user);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof ApiError ? err.message : "Could not update profile.",
+        };
+      }
     },
-    [currentUser, persistRegistry, registry]
+    [currentUser]
   );
 
   const changePassword = useCallback(
     async (currentPassword: string, newPassword: string): Promise<AuthResult> => {
-      if (!currentUser) {
-        return { ok: false, error: "No active account." };
-      }
-      if (!currentPassword) {
-        return { ok: false, error: "Enter your current password." };
-      }
-      const valid = await verifySecret(
-        currentPassword,
-        currentUser.passwordHash,
-        currentUser.passwordSalt,
-        currentUser.passwordAlgo
-      );
-      if (!valid) {
-        return { ok: false, error: "Current password is incorrect." };
+      if (!currentUser) return { ok: false, error: "No active account." };
+      if (currentUser.isLocalDevAdmin) {
+        return { ok: false, error: "Local dev admin password is fixed for dev mode." };
       }
       const strength = evaluatePasswordStrength(newPassword);
       if (!strength.valid) {
         return { ok: false, error: strength.reason ?? "Choose a stronger password." };
       }
-
-      const newSalt = generateSalt();
-      const { hash: newHash, algo: newAlgo } = await hashSecret(newPassword, newSalt);
-      const now = new Date().toISOString();
-      const nextRegistry: AccountRegistry = {
-        ...registry,
-        accounts: registry.accounts.map((a) =>
-          a.id === currentUser.id
-            ? {
-                ...a,
-                passwordHash: newHash,
-                passwordSalt: newSalt,
-                passwordAlgo: newAlgo,
-                updatedAt: now,
-              }
-            : a
-        ),
-      };
-      persistRegistry(nextRegistry);
-      return { ok: true };
+      try {
+        const { user } = await api.changePassword(currentPassword, newPassword);
+        setCurrentUser(user);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof ApiError ? err.message : "Could not update password.",
+        };
+      }
     },
-    [currentUser, persistRegistry, registry]
+    [currentUser]
   );
 
   const regenerateRecoveryCode = useCallback(
     async (currentPassword: string): Promise<RecoveryResetResult> => {
-      if (!currentUser) {
-        return { ok: false, error: "No active account." };
+      if (!currentUser) return { ok: false, error: "No active account." };
+      if (currentUser.isLocalDevAdmin) {
+        return { ok: false, error: "Recovery code is disabled for offline local admin." };
       }
-      if (!currentPassword) {
-        return { ok: false, error: "Enter your current password." };
+      try {
+        const res = await api.regenerateRecoveryCode(currentPassword);
+        return { ok: true, newRecoveryCode: res.newRecoveryCode };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof ApiError ? err.message : "Could not regenerate code.",
+        };
       }
-      const valid = await verifySecret(
-        currentPassword,
-        currentUser.passwordHash,
-        currentUser.passwordSalt,
-        currentUser.passwordAlgo
-      );
-      if (!valid) {
-        return { ok: false, error: "Current password is incorrect." };
-      }
-
-      const newRecoverySalt = generateSalt();
-      const newRecoveryCode = generateRecoveryCode();
-      const { hash: newRecoveryHash } = await hashSecret(
-        normalizeRecoveryCode(newRecoveryCode),
-        newRecoverySalt,
-        currentUser.passwordAlgo
-      );
-
-      const now = new Date().toISOString();
-      const nextRegistry: AccountRegistry = {
-        ...registry,
-        accounts: registry.accounts.map((a) =>
-          a.id === currentUser.id
-            ? {
-                ...a,
-                recoveryHash: newRecoveryHash,
-                recoverySalt: newRecoverySalt,
-                updatedAt: now,
-              }
-            : a
-        ),
-      };
-      persistRegistry(nextRegistry);
-      return { ok: true, newRecoveryCode };
     },
-    [currentUser, persistRegistry, registry]
+    [currentUser]
   );
+
+  const listSessions = useCallback(async (): Promise<ActiveSessionInfo[]> => {
+    if (!currentUser || currentUser.isLocalDevAdmin) return [];
+    try {
+      const { sessions } = await api.listSessions();
+      return sessions;
+    } catch {
+      return [];
+    }
+  }, [currentUser]);
+
+  const revokeSession = useCallback(async (sessionId: string): Promise<AuthResult> => {
+    try {
+      await api.revokeSession(sessionId);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof ApiError ? err.message : "Could not revoke session.",
+      };
+    }
+  }, []);
+
+  const revokeOtherSessions = useCallback(async (): Promise<AuthResult> => {
+    try {
+      await api.revokeOtherSessions();
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof ApiError ? err.message : "Could not revoke sessions.",
+      };
+    }
+  }, []);
 
   const deleteAccount = useCallback(
-    async (currentPassword: string): Promise<AuthResult> => {
-      if (!currentUser) {
-        return { ok: false, error: "No active account." };
+    async (input: { password?: string; confirmation?: string }): Promise<AuthResult> => {
+      if (!currentUser) return { ok: false, error: "No active account." };
+      if (currentUser.isLocalDevAdmin) {
+        deleteAccountWorkspace(currentUser.id);
+        if (import.meta.env.DEV) localStorage.removeItem(LOCAL_DEV_SESSION_KEY);
+        setCurrentUser(null);
+        return { ok: true };
       }
-      if (!currentPassword) {
-        return { ok: false, error: "Enter your password to confirm deletion." };
+      try {
+        await api.deleteAccount(input);
+        deleteAccountWorkspace(currentUser.id);
+        setCurrentUser(null);
+        setIsLocked(false);
+        setPendingRecoveryCode(null);
+        setPrefillEmail("");
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof ApiError ? err.message : "Could not delete account.",
+        };
       }
-      const valid = await verifySecret(
-        currentPassword,
-        currentUser.passwordHash,
-        currentUser.passwordSalt,
-        currentUser.passwordAlgo
-      );
-      if (!valid) {
-        return { ok: false, error: "Incorrect password." };
-      }
-
-      deleteAccountWorkspace(currentUser.id);
-      const nextRegistry: AccountRegistry = {
-        version: 1,
-        accounts: registry.accounts.filter((a) => a.id !== currentUser.id),
-      };
-      persistRegistry(nextRegistry);
-      persistSession(null);
-      setPendingRecoveryCode(null);
-      setPrefillEmail("");
-      return { ok: true };
     },
-    [currentUser, persistRegistry, persistSession, registry]
+    [currentUser]
   );
 
-  const dismissRecoveryCode = useCallback(() => setPendingRecoveryCode(null), []);
-  const clearPrefillEmail = useCallback(() => setPrefillEmail(""), []);
-
   const value: AuthContextValue = {
-    accounts,
-    session,
+    bootstrapping,
     currentUser,
     isLocked,
-    isAuthenticated,
+    isAuthenticated: Boolean(currentUser),
+    providers,
+    googlePending,
     pendingRecoveryCode,
     prefillEmail,
+    authError,
     signUp,
     signIn,
+    signInWithGoogle,
+    cancelGoogleSignIn: stopGooglePoll,
+    signInAsLocalAdmin,
     signOut,
     lockWorkspace,
     unlockWorkspace,
@@ -528,9 +572,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     updateProfile,
     changePassword,
     regenerateRecoveryCode,
+    listSessions,
+    revokeSession,
+    revokeOtherSessions,
     deleteAccount,
-    dismissRecoveryCode,
-    clearPrefillEmail,
+    dismissRecoveryCode: () => setPendingRecoveryCode(null),
+    clearPrefillEmail: () => setPrefillEmail(""),
+    clearAuthError: () => setAuthError(null),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

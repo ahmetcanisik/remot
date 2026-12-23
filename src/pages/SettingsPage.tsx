@@ -9,6 +9,7 @@ import {
   KeyRound,
   Lock,
   LogOut,
+  MonitorSmartphone,
   RefreshCw,
   RotateCcw,
   Shield,
@@ -16,7 +17,13 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { AVATAR_COLORS, type AiProviderId, type AvatarColor, type CurrencyCode } from "../types";
+import {
+  AVATAR_COLORS,
+  type ActiveSessionInfo,
+  type AiProviderId,
+  type AvatarColor,
+  type CurrencyCode,
+} from "../types";
 import { useApp } from "../store/AppContext";
 import { useAuth } from "../store/AuthContext";
 import { useUpdater } from "../store/UpdaterContext";
@@ -65,6 +72,9 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
     updateProfile,
     changePassword,
     regenerateRecoveryCode,
+    listSessions,
+    revokeSession,
+    revokeOtherSessions,
     deleteAccount,
   } = useAuth();
   const updater = useUpdater();
@@ -96,15 +106,27 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
 
   const [delOpen, setDelOpen] = useState(false);
   const [delPw, setDelPw] = useState("");
+  const [delConfirm, setDelConfirm] = useState("");
   const [delError, setDelError] = useState<string | null>(null);
   const [delBusy, setDelBusy] = useState(false);
+
+  const [sessions, setSessions] = useState<ActiveSessionInfo[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
 
   useEffect(() => {
     if (currentUser) {
       setProfileName(currentUser.name);
       setProfileEmail(currentUser.email);
+      if (!currentUser.isLocalDevAdmin) {
+        setSessionsLoading(true);
+        void listSessions()
+          .then(setSessions)
+          .finally(() => setSessionsLoading(false));
+      } else {
+        setSessions([]);
+      }
     }
-  }, [currentUser?.id, currentUser?.name, currentUser?.email]);
+  }, [currentUser?.id, currentUser?.name, currentUser?.email, currentUser?.isLocalDevAdmin, listSessions]);
 
   const ai = state.settings.ai;
   const providerMeta = getProviderMeta(ai.provider);
@@ -213,10 +235,10 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
     clearAllData();
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setProfileError(null);
-    const res = updateProfile({ name: profileName, email: profileEmail });
+    const res = await updateProfile({ name: profileName, email: profileEmail });
     if (!res.ok) {
       setProfileError(res.error ?? "Could not update profile.");
     } else {
@@ -289,12 +311,30 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
     setDelError(null);
     setDelBusy(true);
     try {
-      const res = await deleteAccount(delPw);
+      const res = currentUser?.hasPassword
+        ? await deleteAccount({ password: delPw })
+        : await deleteAccount({ confirmation: delConfirm });
       if (!res.ok) {
         setDelError(res.error ?? "Could not delete account.");
       }
     } finally {
       setDelBusy(false);
+    }
+  };
+
+  const handleRevokeSession = async (sessionId: string) => {
+    const res = await revokeSession(sessionId);
+    if (res.ok) {
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+      flash("Session revoked.");
+    }
+  };
+
+  const handleRevokeOthers = async () => {
+    const res = await revokeOtherSessions();
+    if (res.ok) {
+      setSessions((prev) => prev.filter((s) => s.current));
+      flash("Other sessions signed out.");
     }
   };
 
@@ -324,7 +364,19 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
       {currentUser && (
         <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Account</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Account</h2>
+              {currentUser.role === "admin" && (
+                <span className="rounded-full bg-[var(--t-accent-soft)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--t-accent-soft-ink)]">
+                  Admin (Local)
+                </span>
+              )}
+              {currentUser.googleLinked && (
+                <span className="rounded-full bg-[var(--t-info-bg)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--t-info)]">
+                  Google
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -345,7 +397,7 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
             </div>
           </div>
 
-          <form onSubmit={handleSaveProfile} className="flex flex-col gap-4">
+          <form onSubmit={(e) => void handleSaveProfile(e)} className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-4">
               <div
                 className="h-12 w-12 rounded-full flex items-center justify-center text-sm font-extrabold shrink-0"
@@ -365,7 +417,7 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
                       <button
                         key={key}
                         type="button"
-                        onClick={() => updateProfile({ avatarColor: key })}
+                        onClick={() => void updateProfile({ avatarColor: key })}
                         aria-label={c.label}
                         className={`h-6 w-6 rounded-full flex items-center justify-center cursor-pointer ${
                           active ? "ring-2 ring-offset-2 ring-[var(--t-primary)]" : ""
@@ -486,7 +538,9 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
               <div>
                 <div className="text-xs font-bold text-[var(--t-ink)]">Password</div>
                 <div className="text-[11px] text-[var(--t-muted)]">
-                  PBKDF2 encrypted locally.
+                  {currentUser.hasPassword
+                    ? "Encrypted with scrypt on server."
+                    : "Optional password for email login."}
                 </div>
               </div>
               <button
@@ -497,19 +551,21 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
                 }}
                 className="rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-surface-hover)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
               >
-                {pwOpen ? "Cancel" : "Change Password"}
+                {pwOpen ? "Cancel" : currentUser.hasPassword ? "Change Password" : "Set Password"}
               </button>
             </div>
             {pwOpen && (
               <form onSubmit={(e) => void handleChangePassword(e)} className="flex flex-col gap-2.5 pt-1">
-                <input
-                  type="password"
-                  required
-                  value={curPw}
-                  onChange={(e) => setCurPw(e.target.value)}
-                  placeholder="Current password"
-                  className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-                />
+                {currentUser.hasPassword && (
+                  <input
+                    type="password"
+                    required
+                    value={curPw}
+                    onChange={(e) => setCurPw(e.target.value)}
+                    placeholder="Current password"
+                    className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                  />
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
                     type="password"
@@ -619,14 +675,16 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
                 </div>
               ) : (
                 <form onSubmit={(e) => void handleRegenerateCode(e)} className="flex flex-col sm:flex-row gap-2.5">
-                  <input
-                    type="password"
-                    required
-                    value={regenPw}
-                    onChange={(e) => setRegenPw(e.target.value)}
-                    placeholder="Current password"
-                    className="flex-1 rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
-                  />
+                  {currentUser.hasPassword && (
+                    <input
+                      type="password"
+                      required
+                      value={regenPw}
+                      onChange={(e) => setRegenPw(e.target.value)}
+                      placeholder="Current password"
+                      className="flex-1 rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                    />
+                  )}
                   <button
                     type="submit"
                     disabled={regenBusy}
@@ -644,13 +702,74 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
             )}
           </div>
 
+          {/* Active Sessions */}
+          {!currentUser.isLocalDevAdmin && (
+            <div className="rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-border)] p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MonitorSmartphone className="h-4 w-4 text-[var(--t-muted)]" />
+                  <div>
+                    <div className="text-xs font-bold text-[var(--t-ink)]">Active Sessions</div>
+                    <div className="text-[11px] text-[var(--t-muted)] tabular-nums">
+                      {sessionsLoading ? "Loading..." : `${sessions.length} signed-in device${sessions.length === 1 ? "" : "s"}`}
+                    </div>
+                  </div>
+                </div>
+                {sessions.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRevokeOthers()}
+                    className="rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-surface-hover)] px-3 py-1.5 text-[11px] font-semibold text-[var(--t-ink)] cursor-pointer"
+                  >
+                    Sign Out Others
+                  </button>
+                )}
+              </div>
+              {sessions.length > 0 && (
+                <div className="flex flex-col divide-y divide-[var(--t-divider)]">
+                  {sessions.map((s) => (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold uppercase text-[var(--t-ink)]">
+                            {s.platform}
+                          </span>
+                          {s.current && (
+                            <span className="rounded-full bg-[var(--t-success-bg)] px-2 py-0.5 text-[9px] font-bold uppercase text-[var(--t-success)]">
+                              Current
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[var(--t-muted)] truncate tabular-nums">
+                          Last active {s.lastUsedAt.slice(0, 10)}
+                        </div>
+                      </div>
+                      {!s.current && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRevokeSession(s.id)}
+                          className="rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-danger-bg)] hover:text-[var(--t-danger)] px-3 py-1 text-[11px] font-semibold text-[var(--t-ink)] cursor-pointer shrink-0"
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Delete Account */}
           <div className="rounded-2xl bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-bold text-[var(--t-danger)]">Delete Account</div>
                 <div className="text-[11px] text-[var(--t-muted)]">
-                  Removes this account and its isolated workspace.
+                  Removes this account and all synced data.
                 </div>
               </div>
               <button
@@ -659,6 +778,7 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
                   setDelOpen((v) => !v);
                   setDelError(null);
                   setDelPw("");
+                  setDelConfirm("");
                 }}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-danger)]/30 hover:bg-[var(--t-danger-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--t-danger)] cursor-pointer"
               >
@@ -668,14 +788,25 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
             </div>
             {delOpen && (
               <form onSubmit={(e) => void handleDeleteAccount(e)} className="flex flex-col sm:flex-row gap-2.5">
-                <input
-                  type="password"
-                  required
-                  value={delPw}
-                  onChange={(e) => setDelPw(e.target.value)}
-                  placeholder="Enter password to confirm"
-                  className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
-                />
+                {currentUser.hasPassword ? (
+                  <input
+                    type="password"
+                    required
+                    value={delPw}
+                    onChange={(e) => setDelPw(e.target.value)}
+                    placeholder="Enter password to confirm"
+                    className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
+                  />
+                ) : (
+                  <input
+                    type="text"
+                    required
+                    value={delConfirm}
+                    onChange={(e) => setDelConfirm(e.target.value)}
+                    placeholder="Type DELETE to confirm"
+                    className="flex-1 rounded-2xl border border-[var(--t-danger)]/30 bg-[var(--t-surface)] px-3.5 py-2 text-sm text-[var(--t-ink)] outline-none focus:border-[var(--t-danger)]"
+                  />
+                )}
                 <button
                   type="submit"
                   disabled={delBusy}
@@ -864,6 +995,9 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            <span className="text-[11px] font-medium text-[var(--t-muted)]">
+              Stored locally on this device only.
+            </span>
           </label>
         </div>
       </div>
