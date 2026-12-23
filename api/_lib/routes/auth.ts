@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { getDb } from "../db.ts";
+import { getDb } from "../db.js";
 import {
   ACCESS_TOKEN_TTL_SEC,
   createPkcePair,
@@ -14,7 +14,7 @@ import {
   sha256Hex,
   signAccessToken,
   verifySecret,
-} from "../crypto.ts";
+} from "../crypto.js";
 import {
   REFRESH_COOKIE_NAME,
   REFRESH_TTL_DAYS,
@@ -35,13 +35,13 @@ import {
   sendHtml,
   sendJson,
   setRefreshCookie,
-} from "../security.ts";
+} from "../security.js";
 import {
   buildGoogleAuthUrl,
   exchangeGoogleCode,
   isGoogleConfigured,
   verifyGoogleIdToken,
-} from "../google.ts";
+} from "../google.js";
 import {
   isValidEmail,
   isValidPassword,
@@ -49,7 +49,7 @@ import {
   normalizeName,
   sanitizeAvatarColor,
   toSafeString,
-} from "../validation.ts";
+} from "../validation.js";
 
 const LOCAL_ADMIN_EMAIL = "admin@remot.local";
 

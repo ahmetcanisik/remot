@@ -1,12 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { getDb } from "../db.ts";
+import { getDb } from "../db.js";
 import {
   enforceActiveSession,
   readJsonBody,
   requireAuth,
   sendError,
   sendJson,
-} from "../security.ts";
+} from "../security.js";
 import {
   VALID_AI_PROVIDERS,
   VALID_BILLING_TYPES,
@@ -18,7 +18,7 @@ import {
   VALID_WORK_STATUS,
   toFiniteNumber,
   toSafeString,
-} from "../validation.ts";
+} from "../validation.js";
 
 let platformColumnReady: Promise<void> | null = null;
 

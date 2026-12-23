@@ -41,6 +41,7 @@ Active development branch: `dev` | Production release branch: `main`.
 - Removed `Lock` and `Sign Out` buttons from Settings Account header (still available in the account menu) and moved `Delete Account` to the bottom of `SettingsPage`; synced `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to Vercel environments.
 - Set default AI provider/model to Google Gemini (`gemini-2.5-flash-lite`), removed the top-right `Import` button from `ChatPage` (composer attachment and drag-and-drop retained), added a grouped model `<select>` dropdown in the Chat header, and added persistent per-account chat history (`New Chat`, select, inline rename, delete) with collapsible desktop sidebar and mobile drawer.
 - Renamed `Platforms` to `Projects` across UI, store, types, seed presets, and API (`ProjectsPage`, `ProjectModal`, `platform` field on `Project` + `ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform` migration), and added reusable `Pagination` (`src/components/ui/Pagination.tsx`) for paginated lists.
+- Fixed Vercel Serverless ESM `ERR_MODULE_NOT_FOUND` by switching relative imports in `api/` from `.ts` to `.js`, removing `allowImportingTsExtensions` from `tsconfig.api.json`, and adding a Node `registerHooks` `.js` → `.ts` resolver in `scripts/dev-api.mjs`.
 
 ### `v1.0.0` (Docs)
 - Added root `AGENT.md` (AI workflow rules, verified stack, cross-platform invariants, data integrity rules, guardrails).

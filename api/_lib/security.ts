@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { getDb } from "./db.ts";
-import { hashIp, verifyAccessToken, type AccessTokenPayload } from "./crypto.ts";
+import { getDb } from "./db.js";
+import { hashIp, verifyAccessToken, type AccessTokenPayload } from "./crypto.js";
 
 export const REFRESH_COOKIE_NAME = "remot_rt";
 export const REFRESH_TTL_DAYS = 30;
