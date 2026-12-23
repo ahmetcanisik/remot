@@ -16,13 +16,22 @@ import { TimerPage } from "./pages/TimerPage";
 import { AnalyticsPage } from "./pages/AnalyticsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { AuthPage, type AuthMode } from "./pages/AuthPage";
+import { LegalPage, type LegalDoc } from "./pages/LegalPage";
 import { LockScreen } from "./pages/LockScreen";
 import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
 import { SetupWizard } from "./components/setup/SetupWizard";
 
-function RemotApp() {
+function getLegalDocFromPath(): LegalDoc | null {
+  if (typeof window === "undefined") return null;
+  const path = window.location.pathname.replace(/\/+$/, "");
+  if (path === "/privacy") return "privacy";
+  if (path === "/terms") return "terms";
+  return null;
+}
+
+function RemotApp({ onOpenLegal }: { onOpenLegal: (doc: LegalDoc) => void }) {
   const { state } = useApp();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
@@ -159,7 +168,9 @@ function RemotApp() {
         {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
         {activeTab === "timer" && <TimerPage />}
         {activeTab === "analytics" && <AnalyticsPage />}
-        {activeTab === "settings" && <SettingsPage onOpenImport={openImport} />}
+        {activeTab === "settings" && (
+          <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+        )}
       </AppShell>
 
       <QuickLogModal
@@ -194,6 +205,21 @@ function AppGate() {
     signOut,
   } = useAuth();
   const [authInitialMode, setAuthInitialMode] = useState<AuthMode>("signin");
+  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(() => getLegalDocFromPath());
+
+  const navigateLegal = (doc: LegalDoc | null) => {
+    setLegalDoc(doc);
+    const nextPath = doc ? `/${doc}` : "/";
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, "", nextPath);
+    }
+  };
+
+  useEffect(() => {
+    const onPopState = () => setLegalDoc(getLegalDocFromPath());
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   useEffect(() => {
     const theme = loadLastTheme();
@@ -210,6 +236,17 @@ function AppGate() {
     }
   }, [currentUser, authInitialMode]);
 
+  // Public legal pages must render without authentication (for OAuth verification & users)
+  if (legalDoc) {
+    return (
+      <LegalPage
+        doc={legalDoc}
+        onBack={() => navigateLegal(null)}
+        onSwitchDoc={(doc) => navigateLegal(doc)}
+      />
+    );
+  }
+
   if (bootstrapping) {
     return (
       <div className="min-h-screen bg-[var(--t-canvas)] flex items-center justify-center">
@@ -219,7 +256,7 @@ function AppGate() {
   }
 
   if (!currentUser) {
-    return <AuthPage initialMode={authInitialMode} />;
+    return <AuthPage initialMode={authInitialMode} onOpenLegal={(doc) => navigateLegal(doc)} />;
   }
 
   if (pendingRecoveryCode) {
@@ -251,7 +288,7 @@ function AppGate() {
       accountProfile={{ name: currentUser.name, email: currentUser.email }}
       cloudSyncEnabled={!currentUser.isLocalDevAdmin}
     >
-      <RemotApp />
+      <RemotApp onOpenLegal={(doc) => navigateLegal(doc)} />
     </AppProvider>
   );
 }

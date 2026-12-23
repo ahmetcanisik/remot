@@ -61,9 +61,10 @@ const AVATAR_COLOR_KEYS: AvatarColor[] = [
 
 interface SettingsPageProps {
   onOpenImport: (file?: File) => void;
+  onOpenLegal?: (doc: "privacy" | "terms") => void;
 }
 
-export function SettingsPage({ onOpenImport }: SettingsPageProps) {
+export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
   const { state, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
@@ -1138,6 +1139,35 @@ export function SettingsPage({ onOpenImport }: SettingsPageProps) {
           onChange={handleImport}
           className="hidden"
         />
+      </div>
+
+      {/* Legal Footer */}
+      <div className="flex items-center gap-3 px-1 text-[11px] font-medium text-[var(--t-muted)]">
+        <a
+          href="/privacy"
+          onClick={(e) => {
+            if (onOpenLegal) {
+              e.preventDefault();
+              onOpenLegal("privacy");
+            }
+          }}
+          className="hover:text-[var(--t-ink)] underline-offset-2 hover:underline"
+        >
+          Privacy Policy
+        </a>
+        <span aria-hidden="true">·</span>
+        <a
+          href="/terms"
+          onClick={(e) => {
+            if (onOpenLegal) {
+              e.preventDefault();
+              onOpenLegal("terms");
+            }
+          }}
+          className="hover:text-[var(--t-ink)] underline-offset-2 hover:underline"
+        >
+          Terms of Service
+        </a>
       </div>
     </div>
   );

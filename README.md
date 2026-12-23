@@ -2,7 +2,7 @@
 
 Minimalist multi-platform tracker for remote work across **Outlier**, **AppenExperts**, **Upwork**, **DataAnnotation**, freelance, and custom sectors. Track earnings, tasks, payouts, live billable hours, and analytics on **Web**, **Linux**, and **Android**.
 
-**Web App:** https://reap-chi.vercel.app · https://remot-app.vercel.app
+**Web App:** https://remot-app.vercel.app
 **Latest Release:** https://github.com/ahmetcanisik/remot/releases/latest
 
 ---
@@ -22,7 +22,7 @@ Minimalist multi-platform tracker for remote work across **Outlier**, **AppenExp
 ## Download & Install
 
 ### Web
-Open https://reap-chi.vercel.app (or https://remot-app.vercel.app) in any modern browser. No installation required.
+Open https://remot-app.vercel.app in any modern browser. No installation required.
 
 ### Linux Desktop
 Download from [GitHub Releases](https://github.com/ahmetcanisik/remot/releases/latest):

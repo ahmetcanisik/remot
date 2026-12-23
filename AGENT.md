@@ -18,7 +18,7 @@ Authoritative operating guide for AI coding sessions on `remot`.
   - All targets: `tauri-plugin-opener` `2.7.3`.
   - Desktop-only (`#[cfg(desktop)]` & target-gated `Cargo.toml`): `tauri-plugin-updater` `2.14.1`, `tauri-plugin-process` `2.4.0`.
 - **Persistence:** `React.useReducer` + `localStorage` (`remot_state_v1` in `src/store/AppContext.tsx`). Portable via JSON backup/restore and CSV export (`src/lib/analytics.ts`). No remote database or custom Rust IPC commands.
-- **Hosting & CI/CD:** Vercel SPA (`vercel.json`) at `https://reap-chi.vercel.app` & `https://remot-app.vercel.app`; GitHub Actions release pipeline on `main` (`.github/workflows/release.yml`).
+- **Hosting & CI/CD:** Vercel SPA (`vercel.json`) at `https://remot-app.vercel.app`; GitHub Actions release pipeline on `main` (`.github/workflows/release.yml`).
 
 ```text
 src/

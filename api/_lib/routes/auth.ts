@@ -30,6 +30,7 @@ import {
   parseCookies,
   readJsonBody,
   requireAuth,
+  resolveSafeWebOrigin,
   sendError,
   sendHtml,
   sendJson,
@@ -571,7 +572,7 @@ export async function handleAuthRoute(
     const verifierEnc = encryptText(verifier);
     const baseUrl = getRequestBaseUrl(req);
     const redirectUri = `${baseUrl}/api/v1/auth/google/callback`;
-    const clientOrigin = toSafeString(url.searchParams.get("origin"), 200, baseUrl);
+    const clientOrigin = resolveSafeWebOrigin(req, url.searchParams.get("origin"));
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
     await sql`

@@ -25,6 +25,7 @@ export type AuthMode = "signin" | "signup" | "recovery";
 
 interface AuthPageProps {
   initialMode?: AuthMode;
+  onOpenLegal?: (doc: "privacy" | "terms") => void;
 }
 
 const AVATAR_COLOR_KEYS: AvatarColor[] = [
@@ -84,7 +85,7 @@ function StrengthMeter({ password }: { password: string }) {
   );
 }
 
-export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
+export function AuthPage({ initialMode = "signin", onOpenLegal }: AuthPageProps) {
   const {
     providers,
     googlePending,
@@ -681,6 +682,34 @@ export function AuthPage({ initialMode = "signin" }: AuthPageProps) {
             </button>
           </div>
         )}
+        {/* Legal Links */}
+        <div className="flex items-center justify-center gap-3 text-[11px] font-medium text-[var(--t-muted)] pt-0.5">
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              if (onOpenLegal) {
+                e.preventDefault();
+                onOpenLegal("privacy");
+              }
+            }}
+            className="hover:text-[var(--t-ink)] underline-offset-2 hover:underline"
+          >
+            Privacy Policy
+          </a>
+          <span aria-hidden="true">·</span>
+          <a
+            href="/terms"
+            onClick={(e) => {
+              if (onOpenLegal) {
+                e.preventDefault();
+                onOpenLegal("terms");
+              }
+            }}
+            className="hover:text-[var(--t-ink)] underline-offset-2 hover:underline"
+          >
+            Terms of Service
+          </a>
+        </div>
       </div>
     </div>
   );

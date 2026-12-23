@@ -7,7 +7,6 @@ export const REFRESH_TTL_DAYS = 30;
 const MAX_JSON_BODY_BYTES = 256 * 1024;
 
 const PROD_ALLOWED_ORIGINS = new Set([
-  "https://reap-chi.vercel.app",
   "https://remot-app.vercel.app",
   "tauri://localhost",
   "http://tauri.localhost",
@@ -64,6 +63,20 @@ export function getAllowedOrigin(req: IncomingMessage): string | null {
   if (PROD_ALLOWED_ORIGINS.has(origin)) return origin;
   if (isServerLocalDev(req) && LOCAL_DEV_ORIGINS.has(origin)) return origin;
   return null;
+}
+
+export function resolveSafeWebOrigin(req: IncomingMessage, candidate?: string | null): string {
+  const clean = (candidate ?? "").trim().replace(/\/+$/, "");
+  if (clean === "https://remot-app.vercel.app") {
+    return clean;
+  }
+  if (
+    isServerLocalDev(req) &&
+    (clean === "http://localhost:1420" || clean === "http://127.0.0.1:1420")
+  ) {
+    return clean;
+  }
+  return isServerLocalDev(req) ? "http://localhost:1420" : "https://remot-app.vercel.app";
 }
 
 export function applySecurityHeaders(req: IncomingMessage, res: ServerResponse): void {
