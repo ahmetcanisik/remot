@@ -24,6 +24,7 @@ import { AiImportModal } from "./components/modals/AiImportModal";
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
 const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })));
+const TodosPage = lazy(() => import("./pages/TodosPage").then((m) => ({ default: m.TodosPage })));
 const PayoutsPage = lazy(() => import("./pages/PayoutsPage").then((m) => ({ default: m.PayoutsPage })));
 const TimerPage = lazy(() => import("./pages/TimerPage").then((m) => ({ default: m.TimerPage })));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
@@ -295,6 +296,7 @@ function RemotApp({
                 onOpenImport={() => openImport()}
               />
             )}
+            {activeTab === "todos" && <TodosPage searchQuery={searchQuery} />}
             {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
             {activeTab === "timer" && <TimerPage />}
             {activeTab === "analytics" && <AnalyticsPage />}

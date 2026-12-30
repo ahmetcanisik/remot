@@ -95,6 +95,8 @@ export type NavTab =
   | "chat"
   | "projects"
   | "tasks"
+  | "todos"
+  | "notes"
   | "payouts"
   | "timer"
   | "analytics"

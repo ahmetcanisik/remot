@@ -2,8 +2,10 @@ import { memo, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Bell,
+  CheckSquare,
   ChevronDown,
   Clock,
+  FileText,
   Layers,
   LayoutGrid,
   ListChecks,
@@ -266,6 +268,7 @@ export function AppShell({
   }, [collapsed]);
 
   const activeTasksCount = state.entries.filter((e) => e.status === "active").length;
+  const activeTodosCount = (state.todos ?? []).filter((t) => !t.completed).length;
   const pendingPayoutsCount = state.entries.filter(
     (e) => e.status === "pending_payout" || e.status === "review"
   ).length;
@@ -370,6 +373,17 @@ export function AppShell({
       label: "Tasks",
       icon: <ListChecks className="h-[18px] w-[18px] shrink-0" />,
       badge: getUnseenBadge("tasks"),
+    },
+    {
+      id: "todos",
+      label: "Todos",
+      icon: <CheckSquare className="h-[18px] w-[18px] shrink-0" />,
+      badge: activeTab === "todos" || activeTodosCount === 0 ? undefined : activeTodosCount,
+    },
+    {
+      id: "notes",
+      label: "Notes",
+      icon: <FileText className="h-[18px] w-[18px] shrink-0" />,
     },
     {
       id: "payouts",
@@ -789,7 +803,7 @@ export function AppShell({
           <button
             onClick={() => setMoreOpen((v) => !v)}
             className={`flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-bold ${
-              ["projects", "payouts", "analytics", "settings"].includes(activeTab)
+              ["projects", "todos", "notes", "payouts", "analytics", "settings"].includes(activeTab)
                 ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
                 : "text-[var(--t-shell-muted)]"
             }`}
@@ -813,6 +827,8 @@ export function AppShell({
             {(
               [
                 { id: "projects", label: "Projects", icon: <Layers className="h-4 w-4" /> },
+                { id: "todos", label: "Todos", icon: <CheckSquare className="h-4 w-4" /> },
+                { id: "notes", label: "Notes", icon: <FileText className="h-4 w-4" /> },
                 { id: "payouts", label: "Payouts", icon: <Wallet className="h-4 w-4" /> },
                 { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
                 { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
