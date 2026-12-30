@@ -166,6 +166,11 @@ export function mergeWorkspaceStates(
     local.recurringRules ?? [],
     remote.recurringRules ?? []
   );
+  const expenses = mergeCollection(
+    base?.expenses,
+    local.expenses ?? [],
+    remote.expenses ?? []
+  );
 
   // Timer merge: strictly newer timerUpdatedAt wins
   const localTimerTs = parseTimeMs(local.timerUpdatedAt);
@@ -203,6 +208,7 @@ export function mergeWorkspaceStates(
     notes,
     chatSessions,
     recurringRules,
+    expenses,
     timer,
     timerUpdatedAt,
     settings: {

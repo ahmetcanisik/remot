@@ -16,6 +16,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  Receipt,
   RefreshCw,
   Search,
   Settings,
@@ -392,6 +393,11 @@ export function AppShell({
       label: "Payouts",
       icon: <Wallet className="h-[18px] w-[18px] shrink-0" />,
       badge: getUnseenBadge("payouts"),
+    },
+    {
+      id: "expenses",
+      label: "Expenses",
+      icon: <Receipt className="h-[18px] w-[18px] shrink-0" />,
     },
     { id: "timer", label: "Timer", icon: <Clock className="h-[18px] w-[18px] shrink-0" /> },
     { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-[18px] w-[18px] shrink-0" /> },
@@ -815,7 +821,7 @@ export function AppShell({
           <button
             onClick={() => setMoreOpen((v) => !v)}
             className={`flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-bold ${
-              ["projects", "todos", "notes", "payouts", "analytics", "settings"].includes(activeTab)
+              ["projects", "todos", "notes", "payouts", "expenses", "analytics", "settings"].includes(activeTab)
                 ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
                 : "text-[var(--t-shell-muted)]"
             }`}
@@ -842,6 +848,7 @@ export function AppShell({
                 { id: "todos", label: "Todos", icon: <CheckSquare className="h-4 w-4" /> },
                 { id: "notes", label: "Notes", icon: <FileText className="h-4 w-4" /> },
                 { id: "payouts", label: "Payouts", icon: <Wallet className="h-4 w-4" /> },
+                { id: "expenses", label: "Expenses", icon: <Receipt className="h-4 w-4" /> },
                 { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
                 { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
               ] as const

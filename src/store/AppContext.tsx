@@ -14,6 +14,7 @@ import {
   type AppState,
   type ChatSession,
   type CurrencyCode,
+  type ExpenseItem,
   type ExtractedImportItem,
   type NoteItem,
   type Project,
@@ -78,6 +79,9 @@ type Action =
   | { type: "ADD_RECURRING_RULE"; payload: Omit<RecurringRule, "id" | "createdAt" | "updatedAt"> }
   | { type: "TOGGLE_RECURRING_RULE"; payload: string }
   | { type: "DELETE_RECURRING_RULE"; payload: string }
+  | { type: "ADD_EXPENSE"; payload: Omit<ExpenseItem, "id" | "createdAt" | "updatedAt"> }
+  | { type: "UPDATE_EXPENSE"; payload: ExpenseItem }
+  | { type: "DELETE_EXPENSE"; payload: string }
   | {
       type: "APPLY_DUE_RECURRING";
       payload: { updatedRules: RecurringRule[]; newEntries: WorkEntry[]; newTodos: TodoItem[] };
@@ -332,6 +336,24 @@ function reducer(state: AppState, action: Action): AppState {
         ...state,
         recurringRules: (state.recurringRules ?? []).filter((r) => r.id !== action.payload),
       };
+    case "ADD_EXPENSE": {
+      const next: ExpenseItem = {
+        ...action.payload,
+        id: uid("exp"),
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      return { ...state, expenses: [next, ...(state.expenses ?? [])] };
+    }
+    case "UPDATE_EXPENSE": {
+      const updated: ExpenseItem = { ...action.payload, updatedAt: ts };
+      return {
+        ...state,
+        expenses: (state.expenses ?? []).map((x) => (x.id === updated.id ? updated : x)),
+      };
+    }
+    case "DELETE_EXPENSE":
+      return { ...state, expenses: (state.expenses ?? []).filter((x) => x.id !== action.payload) };
     case "APPLY_DUE_RECURRING":
       return {
         ...state,
@@ -570,6 +592,22 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
       };
     });
 
+  const rawExpenses = Array.isArray(raw.expenses) ? raw.expenses : [];
+  const expenses: ExpenseItem[] = rawExpenses
+    .filter((x): x is ExpenseItem => Boolean(x && typeof x.id === "string" && typeof x.title === "string"))
+    .map((x) => {
+      const createdAt = x.createdAt ?? new Date().toISOString();
+      return {
+        ...x,
+        amount: Math.max(0, Number(x.amount) || 0),
+        currency:
+          x.currency === "EUR" || x.currency === "GBP" || x.currency === "TRY" ? x.currency : "USD",
+        deductible: Boolean(x.deductible),
+        createdAt,
+        updatedAt: x.updatedAt ?? createdAt,
+      };
+    });
+
   let timer: ActiveTimer | null = null;
   if (raw.timer && typeof raw.timer === "object") {
     const { platformId: legacyTimerPlatformId, ...restTimer } = raw.timer as ActiveTimer & {
@@ -607,6 +645,7 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
     notes,
     chatSessions,
     recurringRules,
+    expenses,
     timer,
     timerUpdatedAt: typeof raw.timerUpdatedAt === "string" ? raw.timerUpdatedAt : null,
     settings: {
@@ -704,6 +743,7 @@ function toWorkspacePayload(
     notes: snapshot.notes ?? [],
     chatSessions: snapshot.chatSessions ?? [],
     recurringRules: snapshot.recurringRules ?? [],
+    expenses: snapshot.expenses ?? [],
     timer: snapshot.timer,
     timerUpdatedAt: snapshot.timerUpdatedAt ?? null,
     settings: {
@@ -753,6 +793,9 @@ interface AppContextValue {
   addRecurringRule: (rule: Omit<RecurringRule, "id" | "createdAt" | "updatedAt">) => void;
   toggleRecurringRule: (id: string) => void;
   deleteRecurringRule: (id: string) => void;
+  addExpense: (expense: Omit<ExpenseItem, "id" | "createdAt" | "updatedAt">) => void;
+  updateExpense: (expense: ExpenseItem) => void;
+  deleteExpense: (id: string) => void;
   startTimer: (projectId: string, title: string, rate: number) => void;
   pauseTimer: () => void;
   resumeTimer: () => void;
@@ -870,6 +913,7 @@ export function AppProvider({
           notes: remote.notes,
           chatSessions: remote.chatSessions,
           recurringRules: remote.recurringRules,
+          expenses: remote.expenses,
           timer: remote.timer,
           timerUpdatedAt: remote.timerUpdatedAt ?? null,
           settings: {
@@ -1385,6 +1429,19 @@ export function AppProvider({
     (id: string) => dispatch({ type: "DELETE_RECURRING_RULE", payload: id }),
     []
   );
+  const addExpense = useCallback(
+    (expense: Omit<ExpenseItem, "id" | "createdAt" | "updatedAt">) =>
+      dispatch({ type: "ADD_EXPENSE", payload: expense }),
+    []
+  );
+  const updateExpense = useCallback(
+    (expense: ExpenseItem) => dispatch({ type: "UPDATE_EXPENSE", payload: expense }),
+    []
+  );
+  const deleteExpense = useCallback(
+    (id: string) => dispatch({ type: "DELETE_EXPENSE", payload: id }),
+    []
+  );
   const startTimer = useCallback(
     (projectId: string, title: string, rate: number) =>
       dispatch({ type: "START_TIMER", payload: { projectId, title, rate } }),
@@ -1442,6 +1499,9 @@ export function AppProvider({
       addRecurringRule,
       toggleRecurringRule,
       deleteRecurringRule,
+      addExpense,
+      updateExpense,
+      deleteExpense,
       startTimer,
       pauseTimer,
       resumeTimer,
@@ -1485,6 +1545,9 @@ export function AppProvider({
       addRecurringRule,
       toggleRecurringRule,
       deleteRecurringRule,
+      addExpense,
+      updateExpense,
+      deleteExpense,
       startTimer,
       pauseTimer,
       resumeTimer,

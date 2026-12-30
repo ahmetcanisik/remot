@@ -93,6 +93,23 @@ function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
           PRIMARY KEY (user_id, id)
         )
       `,
+      sql`
+        CREATE TABLE IF NOT EXISTS expenses (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          category TEXT NOT NULL DEFAULT 'Other',
+          amount DOUBLE PRECISION NOT NULL DEFAULT 0,
+          currency TEXT NOT NULL DEFAULT 'USD',
+          expense_date TEXT NOT NULL,
+          project_id TEXT,
+          deductible BOOLEAN NOT NULL DEFAULT TRUE,
+          notes TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, id)
+        )
+      `,
     ])
       .then(() => undefined)
       .catch((err) => {
@@ -192,14 +209,39 @@ interface RecurringRuleInput {
   updatedAt: string;
 }
 
+const VALID_EXPENSE_CATEGORIES = new Set([
+  "Software & AI",
+  "Hardware",
+  "Internet & Utilities",
+  "Platform & Bank Fees",
+  "Workspace",
+  "Tax & Legal",
+  "Other",
+]);
+
+interface ExpenseInput {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  currency: string;
+  date: string;
+  projectId?: string;
+  deductible: boolean;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) {
-  const [projectRows, entryRows, todoRows, noteRows, chatRows, recurringRows, settingsRows] = await Promise.all([
+  const [projectRows, entryRows, todoRows, noteRows, chatRows, recurringRows, expenseRows, settingsRows] = await Promise.all([
     sql`SELECT * FROM platforms WHERE user_id = ${userId} ORDER BY created_at ASC`,
     sql`SELECT * FROM work_entries WHERE user_id = ${userId} ORDER BY work_date DESC, created_at DESC`,
     sql`SELECT * FROM todos WHERE user_id = ${userId} ORDER BY created_at DESC`,
     sql`SELECT * FROM notes WHERE user_id = ${userId} ORDER BY pinned DESC, updated_at DESC`,
     sql`SELECT * FROM chat_sessions WHERE user_id = ${userId} ORDER BY updated_at DESC`,
     sql`SELECT * FROM recurring_rules WHERE user_id = ${userId} ORDER BY next_run_date ASC`,
+    sql`SELECT * FROM expenses WHERE user_id = ${userId} ORDER BY expense_date DESC, created_at DESC`,
     sql`SELECT * FROM user_settings WHERE user_id = ${userId} LIMIT 1`,
   ]);
 
@@ -317,6 +359,23 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     };
   });
 
+  const expenses = (expenseRows as Array<Record<string, unknown>>).map((x) => {
+    const createdAt = new Date(String(x.created_at)).toISOString();
+    return {
+      id: String(x.id),
+      title: String(x.title),
+      category: VALID_EXPENSE_CATEGORIES.has(String(x.category)) ? String(x.category) : "Other",
+      amount: Number(x.amount) || 0,
+      currency: VALID_CURRENCIES.has(String(x.currency)) ? String(x.currency) : "USD",
+      date: String(x.expense_date),
+      projectId: x.project_id ? String(x.project_id) : undefined,
+      deductible: Boolean(x.deductible),
+      notes: x.notes ? String(x.notes) : undefined,
+      createdAt,
+      updatedAt: x.updated_at ? new Date(String(x.updated_at)).toISOString() : createdAt,
+    };
+  });
+
   const s = (settingsRows as Array<Record<string, unknown>>)[0];
   let activeTimer: Record<string, unknown> | null = null;
   if (s?.active_timer && typeof s.active_timer === "object") {
@@ -374,6 +433,7 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     notes,
     chatSessions,
     recurringRules,
+    expenses,
     timer: activeTimer,
     timerUpdatedAt,
     settings,
@@ -453,6 +513,7 @@ export async function handleWorkspaceRoute(
     const rawNotes = Array.isArray(body.notes) ? body.notes : [];
     const rawChats = Array.isArray(body.chatSessions) ? body.chatSessions : [];
     const rawRecurring = Array.isArray(body.recurringRules) ? body.recurringRules : [];
+    const rawExpenses = Array.isArray(body.expenses) ? body.expenses : [];
 
     if (
       rawProjects.length > 200 ||
@@ -460,7 +521,8 @@ export async function handleWorkspaceRoute(
       rawTodos.length > 1000 ||
       rawNotes.length > 1000 ||
       rawChats.length > 100 ||
-      rawRecurring.length > 200
+      rawRecurring.length > 200 ||
+      rawExpenses.length > 2000
     ) {
       sendError(res, 400, "Workspace exceeds maximum allowed size.");
       return true;
@@ -645,6 +707,29 @@ export async function handleWorkspaceRoute(
       });
     }
 
+    const expenses: ExpenseInput[] = [];
+    for (const item of rawExpenses) {
+      if (!item || typeof item !== "object") continue;
+      const x = item as Record<string, unknown>;
+      const id = toSafeString(x.id, 80);
+      const title = toSafeString(x.title, 200);
+      if (!id || !title) continue;
+      const createdAt = safeIso(x.createdAt, nowIso);
+      expenses.push({
+        id,
+        title,
+        category: VALID_EXPENSE_CATEGORIES.has(String(x.category)) ? String(x.category) : "Other",
+        amount: Math.max(0, toFiniteNumber(x.amount, 0)),
+        currency: VALID_CURRENCIES.has(String(x.currency)) ? String(x.currency) : "USD",
+        date: toSafeString(x.date, 20, nowIso.slice(0, 10)),
+        projectId: toSafeString(x.projectId, 80) || undefined,
+        deductible: Boolean(x.deductible),
+        notes: toSafeString(x.notes, 500) || undefined,
+        createdAt,
+        updatedAt: safeIso(x.updatedAt, createdAt),
+      });
+    }
+
     const rawSettings =
       body.settings && typeof body.settings === "object"
         ? (body.settings as Record<string, unknown>)
@@ -703,6 +788,7 @@ export async function handleWorkspaceRoute(
       sql`DELETE FROM notes WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM chat_sessions WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM recurring_rules WHERE user_id = ${auth.sub}`,
+      sql`DELETE FROM expenses WHERE user_id = ${auth.sub}`,
       ...projects.map(
         (p) => sql`
           INSERT INTO platforms (
@@ -766,6 +852,17 @@ export async function handleWorkspaceRoute(
             ${auth.sub}, ${r.id}, ${r.kind}, ${r.title}, ${r.frequency}, ${r.nextRunDate}, ${r.active},
             ${r.projectId ?? null}, ${r.hours ?? null}, ${r.quantity ?? null}, ${r.rate ?? null},
             ${r.priority ?? null}, ${r.createdAt}, ${r.updatedAt}
+          )
+        `
+      ),
+      ...expenses.map(
+        (x) => sql`
+          INSERT INTO expenses (
+            user_id, id, title, category, amount, currency, expense_date,
+            project_id, deductible, notes, created_at, updated_at
+          ) VALUES (
+            ${auth.sub}, ${x.id}, ${x.title}, ${x.category}, ${x.amount}, ${x.currency}, ${x.date},
+            ${x.projectId ?? null}, ${x.deductible}, ${x.notes ?? null}, ${x.createdAt}, ${x.updatedAt}
           )
         `
       ),

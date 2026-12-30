@@ -45,6 +45,7 @@ export interface WorkspacePayload {
   notes?: AppState["notes"];
   chatSessions?: AppState["chatSessions"];
   recurringRules?: AppState["recurringRules"];
+  expenses?: AppState["expenses"];
   timer: AppState["timer"];
   timerUpdatedAt?: string | null;
   settings: {

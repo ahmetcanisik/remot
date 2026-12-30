@@ -27,6 +27,7 @@ const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default:
 const TodosPage = lazy(() => import("./pages/TodosPage").then((m) => ({ default: m.TodosPage })));
 const NotesPage = lazy(() => import("./pages/NotesPage").then((m) => ({ default: m.NotesPage })));
 const PayoutsPage = lazy(() => import("./pages/PayoutsPage").then((m) => ({ default: m.PayoutsPage })));
+const ExpensesPage = lazy(() => import("./pages/ExpensesPage").then((m) => ({ default: m.ExpensesPage })));
 const TimerPage = lazy(() => import("./pages/TimerPage").then((m) => ({ default: m.TimerPage })));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
@@ -286,6 +287,7 @@ function RemotApp({
             {activeTab === "todos" && <TodosPage searchQuery={searchQuery} />}
             {activeTab === "notes" && <NotesPage searchQuery={searchQuery} />}
             {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
+            {activeTab === "expenses" && <ExpensesPage searchQuery={searchQuery} />}
             {activeTab === "timer" && <TimerPage />}
             {activeTab === "analytics" && <AnalyticsPage />}
             {activeTab === "settings" && (

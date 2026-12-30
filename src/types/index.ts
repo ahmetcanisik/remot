@@ -99,6 +99,7 @@ export type NavTab =
   | "todos"
   | "notes"
   | "payouts"
+  | "expenses"
   | "timer"
   | "analytics"
   | "settings";
@@ -182,6 +183,32 @@ export interface RecurringRule {
   updatedAt: string;
 }
 
+export const EXPENSE_CATEGORIES = [
+  "Software & AI",
+  "Hardware",
+  "Internet & Utilities",
+  "Platform & Bank Fees",
+  "Workspace",
+  "Tax & Legal",
+  "Other",
+] as const;
+
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number];
+
+export interface ExpenseItem {
+  id: string;
+  title: string;
+  category: ExpenseCategory;
+  amount: number;
+  currency: CurrencyCode;
+  date: string;
+  projectId?: string;
+  deductible: boolean;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppState {
   projects: Project[];
   entries: WorkEntry[];
@@ -189,6 +216,7 @@ export interface AppState {
   notes: NoteItem[];
   chatSessions: ChatSession[];
   recurringRules: RecurringRule[];
+  expenses: ExpenseItem[];
   timer: ActiveTimer | null;
   timerUpdatedAt?: string | null;
   settings: UserSettings;
