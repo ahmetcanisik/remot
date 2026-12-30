@@ -1,10 +1,65 @@
-import { useEffect, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import { Pause, Play, Square, Trash2 } from "lucide-react";
+import { PROJECT_COLORS, type ActiveTimer, type CurrencyCode } from "../types";
 import { getTimerElapsedMs, useApp } from "../store/AppContext";
 import { CURRENCY_SYMBOLS, formatCurrency, formatStopwatch } from "../lib/analytics";
-import { PROJECT_COLORS } from "../types";
 import { ThemedSelect } from "../components/ui/ThemedSelect";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
+
+const LiveTimerReadout = memo(function LiveTimerReadout({
+  timer,
+  activeRate,
+  currency,
+}: {
+  timer: ActiveTimer | null;
+  activeRate: number;
+  currency: CurrencyCode;
+}) {
+  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(timer));
+
+  useEffect(() => {
+    setElapsed(getTimerElapsedMs(timer));
+    if (!timer?.running) return;
+    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(timer)), 250);
+    return () => window.clearInterval(id);
+  }, [timer]);
+
+  const liveEarn = (elapsed / 3_600_000) * activeRate;
+  const sym = CURRENCY_SYMBOLS[currency];
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-control)] px-3 py-1 text-[11px] font-semibold">
+          <span
+            className={`h-2 w-2 rounded-full ${
+              timer?.running
+                ? "bg-[var(--t-hero-accent)] animate-pulse"
+                : "bg-[var(--t-hero-muted)]"
+            }`}
+          />
+          {timer?.running ? "Running" : timer ? "Paused" : "Ready"}
+        </div>
+        <div className="text-[52px] sm:text-[72px] font-bold tracking-tight leading-none tabular-nums mt-4">
+          {formatStopwatch(elapsed)}
+        </div>
+      </div>
+
+      <div className="rounded-3xl bg-[var(--t-hero-control)] px-6 py-4 text-right">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--t-hero-muted)]">
+          Live Estimate
+        </div>
+        <div className="text-3xl sm:text-4xl font-bold text-[var(--t-hero-accent)] tabular-nums mt-1">
+          {formatCurrency(liveEarn, currency, 2)}
+        </div>
+        <div className="text-xs text-[var(--t-hero-muted)] mt-0.5 tabular-nums">
+          {sym}
+          {activeRate}/hr
+        </div>
+      </div>
+    </div>
+  );
+});
 
 export function TimerPage() {
   const {
@@ -17,20 +72,12 @@ export function TimerPage() {
     discardTimer,
   } = useApp();
 
-  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
   const [draftProjectId, setDraftProjectId] = useState(() => state.projects[0]?.id ?? "");
   const [draftTitle, setDraftTitle] = useState("");
   const [draftRate, setDraftRate] = useState(() => String(state.projects[0]?.defaultRate ?? 30));
   const [page, setPage] = useState(1);
 
   const isNordic = state.settings.theme === "nordic";
-
-  useEffect(() => {
-    setElapsed(getTimerElapsedMs(state.timer));
-    if (!state.timer?.running) return;
-    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(state.timer)), 250);
-    return () => window.clearInterval(id);
-  }, [state.timer]);
 
   useEffect(() => {
     if (!draftProjectId && state.projects[0]) {
@@ -42,9 +89,22 @@ export function TimerPage() {
   const activeProjectId = state.timer?.projectId ?? draftProjectId;
   const activeTitle = state.timer?.title ?? draftTitle;
   const activeRate = state.timer ? state.timer.rate : Math.max(0, Number(draftRate) || 0);
-  const liveEarn = (elapsed / 3_600_000) * activeRate;
   const sym = CURRENCY_SYMBOLS[state.settings.currency];
-  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
+
+  const projectMap = useMemo(
+    () => new Map(state.projects.map((p) => [p.id, p])),
+    [state.projects]
+  );
+
+  const projectOptions = useMemo(
+    () =>
+      state.projects.map((p) => ({
+        value: p.id,
+        label: p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name,
+        dotColor: (PROJECT_COLORS[p.color] ?? PROJECT_COLORS.lavender).hex,
+      })),
+    [state.projects]
+  );
 
   const handleStart = () => {
     if (!draftProjectId) return;
@@ -55,11 +115,15 @@ export function TimerPage() {
     );
   };
 
-  const recent = state.entries
-    .slice()
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const recent = useMemo(
+    () =>
+      state.entries
+        .slice()
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [state.entries]
+  );
 
-  const pagedRecent = paginate(recent, page, PAGE_SIZE);
+  const pagedRecent = useMemo(() => paginate(recent, page, PAGE_SIZE), [recent, page]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -73,37 +137,12 @@ export function TimerPage() {
       </div>
 
       {/* Hero Timer Card */}
-      <div className="rounded-[28px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 sm:p-8 flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-control)] px-3 py-1 text-[11px] font-semibold">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  state.timer?.running
-                    ? "bg-[var(--t-hero-accent)] animate-pulse"
-                    : "bg-[var(--t-hero-muted)]"
-                }`}
-              />
-              {state.timer?.running ? "Running" : state.timer ? "Paused" : "Ready"}
-            </div>
-            <div className="text-[52px] sm:text-[72px] font-bold tracking-tight leading-none tabular-nums mt-4">
-              {formatStopwatch(elapsed)}
-            </div>
-          </div>
-
-          <div className="rounded-3xl bg-[var(--t-hero-control)] px-6 py-4 text-right">
-            <div className="text-[11px] font-semibold uppercase tracking-wide text-[var(--t-hero-muted)]">
-              Live Estimate
-            </div>
-            <div className="text-3xl sm:text-4xl font-bold text-[var(--t-hero-accent)] tabular-nums mt-1">
-              {formatCurrency(liveEarn, state.settings.currency, 2)}
-            </div>
-            <div className="text-xs text-[var(--t-hero-muted)] mt-0.5 tabular-nums">
-              {sym}
-              {activeRate}/hr
-            </div>
-          </div>
-        </div>
+      <div className="rounded-[28px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 sm:p-8 flex flex-col gap-6 gpu-card">
+        <LiveTimerReadout
+          timer={state.timer}
+          activeRate={activeRate}
+          currency={state.settings.currency}
+        />
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <ThemedSelect
@@ -123,11 +162,7 @@ export function TimerPage() {
                 if (p) setDraftRate(String(p.defaultRate));
               }
             }}
-            options={state.projects.map((p) => ({
-              value: p.id,
-              label: p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name,
-              dotColor: (PROJECT_COLORS[p.color] ?? PROJECT_COLORS.lavender).hex,
-            }))}
+            options={projectOptions}
           />
 
           <input

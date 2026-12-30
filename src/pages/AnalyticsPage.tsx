@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useApp } from "../store/AppContext";
 import { computeOverviewMetrics, formatCurrency, formatHours } from "../lib/analytics";
 
@@ -5,42 +6,55 @@ export function AnalyticsPage() {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
   const isDark = state.settings.theme === "dark";
-  const monthMetrics = computeOverviewMetrics(
-    state.entries,
-    state.projects,
-    "month",
-    state.settings.monthlyGoal
-  );
-  const weekMetrics = computeOverviewMetrics(
-    state.entries,
-    state.projects,
-    "week",
-    state.settings.monthlyGoal
-  );
-  const allMetrics = computeOverviewMetrics(
-    state.entries,
-    state.projects,
-    "all",
-    state.settings.monthlyGoal
+
+  const { monthMetrics, weekMetrics, allMetrics } = useMemo(
+    () => ({
+      monthMetrics: computeOverviewMetrics(
+        state.entries,
+        state.projects,
+        "month",
+        state.settings.monthlyGoal
+      ),
+      weekMetrics: computeOverviewMetrics(
+        state.entries,
+        state.projects,
+        "week",
+        state.settings.monthlyGoal
+      ),
+      allMetrics: computeOverviewMetrics(
+        state.entries,
+        state.projects,
+        "all",
+        state.settings.monthlyGoal
+      ),
+    }),
+    [state.entries, state.projects, state.settings.monthlyGoal]
   );
 
   // Sector breakdown
-  const sectorTotals = new Map<string, { net: number; hours: number }>();
-  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
-  for (const e of state.entries) {
-    const sec = projectMap.get(e.projectId)?.sector ?? "Other";
-    const cur = sectorTotals.get(sec) ?? { net: 0, hours: 0 };
-    sectorTotals.set(sec, { net: cur.net + e.netAmount, hours: cur.hours + e.hours });
-  }
-  const sectors = Array.from(sectorTotals.entries())
-    .map(([sector, v]) => ({
-      sector,
-      net: v.net,
-      hours: v.hours,
-      rate: v.hours > 0 ? v.net / v.hours : 0,
-      pct: allMetrics.totalEarnings > 0 ? Math.round((v.net / allMetrics.totalEarnings) * 100) : 0,
-    }))
-    .sort((a, b) => b.net - a.net);
+  const sectors = useMemo(() => {
+    const sectorTotals = new Map<string, { net: number; hours: number }>();
+    const projectMap = new Map(state.projects.map((p) => [p.id, p]));
+    for (const e of state.entries) {
+      const sec = projectMap.get(e.projectId)?.sector ?? "Other";
+      const cur = sectorTotals.get(sec) ?? { net: 0, hours: 0 };
+      sectorTotals.set(sec, { net: cur.net + e.netAmount, hours: cur.hours + e.hours });
+    }
+    return Array.from(sectorTotals.entries())
+      .map(([sector, v]) => ({
+        sector,
+        net: v.net,
+        hours: v.hours,
+        rate: v.hours > 0 ? v.net / v.hours : 0,
+        pct: allMetrics.totalEarnings > 0 ? Math.round((v.net / allMetrics.totalEarnings) * 100) : 0,
+      }))
+      .sort((a, b) => b.net - a.net);
+  }, [state.entries, state.projects, allMetrics.totalEarnings]);
+
+  const sortedByRate = useMemo(
+    () => allMetrics.breakdown.slice().sort((a, b) => b.effectiveRate - a.effectiveRate),
+    [allMetrics.breakdown]
+  );
 
   const monthGoalPct =
     state.settings.monthlyGoal > 0
@@ -171,10 +185,7 @@ export function AnalyticsPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              {allMetrics.breakdown
-                .slice()
-                .sort((a, b) => b.effectiveRate - a.effectiveRate)
-                .map((b, idx) => (
+              {sortedByRate.map((b, idx) => (
                   <div key={b.projectId} className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-[var(--t-ink)]">{b.name}</span>

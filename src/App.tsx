@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { AuthProvider, useAuth } from "./store/AuthContext";
@@ -14,20 +14,37 @@ import { isAiConfigured, sendAiChat } from "./lib/ai";
 import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
-import { ChatPage } from "./pages/ChatPage";
-import { ProjectsPage } from "./pages/ProjectsPage";
-import { TasksPage } from "./pages/TasksPage";
-import { PayoutsPage } from "./pages/PayoutsPage";
-import { TimerPage } from "./pages/TimerPage";
-import { AnalyticsPage } from "./pages/AnalyticsPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { AuthPage, type AuthMode } from "./pages/AuthPage";
-import { LegalPage, type LegalDoc } from "./pages/LegalPage";
+import type { LegalDoc } from "./pages/LegalPage";
 import { LockScreen } from "./pages/LockScreen";
 import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
-import { SetupWizard } from "./components/setup/SetupWizard";
+
+const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
+const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
+const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })));
+const PayoutsPage = lazy(() => import("./pages/PayoutsPage").then((m) => ({ default: m.PayoutsPage })));
+const TimerPage = lazy(() => import("./pages/TimerPage").then((m) => ({ default: m.TimerPage })));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const LegalPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.LegalPage })));
+const SetupWizard = lazy(() =>
+  import("./components/setup/SetupWizard").then((m) => ({ default: m.SetupWizard }))
+);
+
+function PageFallback() {
+  return (
+    <div className="flex flex-col gap-4 py-2">
+      <div className="h-9 w-48 rounded-2xl bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="h-36 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse" />
+        <div className="h-36 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse" />
+        <div className="h-36 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse hidden lg:block" />
+      </div>
+    </div>
+  );
+}
 
 function getLegalDocFromPath(): LegalDoc | null {
   if (typeof window === "undefined") return null;
@@ -74,7 +91,11 @@ function RemotApp({
   }, [accountId, chatSessions]);
 
   if (!state.setupCompleted) {
-    return <SetupWizard />;
+    return (
+      <Suspense fallback={<LoadingScreen theme={state.settings.theme} />}>
+        <SetupWizard />
+      </Suspense>
+    );
   }
 
   const activeSession = chatSessions.find((s) => s.id === activeChatId) ?? null;
@@ -215,7 +236,7 @@ function RemotApp({
           onCheck: () => void updater.checkNow(false),
         }}
       >
-        {activeTab === "overview" && (
+        {activeTab === "overview" ? (
           <OverviewPage
             chatMessageCount={activeMessages.length}
             chatLoading={isChatLoading}
@@ -230,48 +251,51 @@ function RemotApp({
             onOpenImport={openImport}
             onOpenSettings={() => setActiveTab("settings")}
           />
-        )}
-        {activeTab === "chat" && (
-          <ChatPage
-            sessions={chatSessions}
-            activeChatId={activeChatId}
-            messages={activeMessages}
-            loading={isChatLoading}
-            error={chatError}
-            onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
-            onNewChat={handleNewChat}
-            onSelectChat={handleSelectChat}
-            onRenameChat={handleRenameChat}
-            onDeleteChat={handleDeleteChat}
-            onOpenImport={openImport}
-            onOpenSettings={() => setActiveTab("settings")}
-          />
-        )}
-        {activeTab === "projects" && (
-          <ProjectsPage
-            searchQuery={searchQuery}
-            onOpenExternal={(url) => void openExternalUrl(url)}
-          />
-        )}
-        {activeTab === "tasks" && (
-          <TasksPage
-            searchQuery={searchQuery}
-            onAddLog={() => {
-              setEditingEntry(null);
-              setLogModalOpen(true);
-            }}
-            onEditLog={(entry) => {
-              setEditingEntry(entry);
-              setLogModalOpen(true);
-            }}
-            onOpenImport={() => openImport()}
-          />
-        )}
-        {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
-        {activeTab === "timer" && <TimerPage />}
-        {activeTab === "analytics" && <AnalyticsPage />}
-        {activeTab === "settings" && (
-          <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+        ) : (
+          <Suspense fallback={<PageFallback />}>
+            {activeTab === "chat" && (
+              <ChatPage
+                sessions={chatSessions}
+                activeChatId={activeChatId}
+                messages={activeMessages}
+                loading={isChatLoading}
+                error={chatError}
+                onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
+                onNewChat={handleNewChat}
+                onSelectChat={handleSelectChat}
+                onRenameChat={handleRenameChat}
+                onDeleteChat={handleDeleteChat}
+                onOpenImport={openImport}
+                onOpenSettings={() => setActiveTab("settings")}
+              />
+            )}
+            {activeTab === "projects" && (
+              <ProjectsPage
+                searchQuery={searchQuery}
+                onOpenExternal={(url) => void openExternalUrl(url)}
+              />
+            )}
+            {activeTab === "tasks" && (
+              <TasksPage
+                searchQuery={searchQuery}
+                onAddLog={() => {
+                  setEditingEntry(null);
+                  setLogModalOpen(true);
+                }}
+                onEditLog={(entry) => {
+                  setEditingEntry(entry);
+                  setLogModalOpen(true);
+                }}
+                onOpenImport={() => openImport()}
+              />
+            )}
+            {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
+            {activeTab === "timer" && <TimerPage />}
+            {activeTab === "analytics" && <AnalyticsPage />}
+            {activeTab === "settings" && (
+              <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+            )}
+          </Suspense>
         )}
       </AppShell>
 
@@ -344,11 +368,13 @@ function AppGate() {
   // Public legal pages must render without authentication (for OAuth verification & users)
   if (legalDoc) {
     return (
-      <LegalPage
-        doc={legalDoc}
-        onBack={() => navigateLegal(null)}
-        onSwitchDoc={(doc) => navigateLegal(doc)}
-      />
+      <Suspense fallback={<LoadingScreen theme={loadLastTheme()} />}>
+        <LegalPage
+          doc={legalDoc}
+          onBack={() => navigateLegal(null)}
+          onSwitchDoc={(doc) => navigateLegal(doc)}
+        />
+      </Suspense>
     );
   }
 

@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ChevronDown, MoreVertical } from "lucide-react";
 import type { CurrencyCode } from "../../types";
 import type { ProjectBreakdown, SeriesPoint } from "../../lib/analytics";
 import { formatCompactCurrency, formatCurrency, formatHours } from "../../lib/analytics";
 import { useApp } from "../../store/AppContext";
 
-export function BubbleBreakdownChart({
+export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
   items,
   currency,
 }: {
@@ -154,9 +154,9 @@ export function BubbleBreakdownChart({
       </div>
     </div>
   );
-}
+});
 
-export function DotMatrixChart({ values }: { values: number[] }) {
+export const DotMatrixChart = memo(function DotMatrixChart({ values }: { values: number[] }) {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
   const isDark = state.settings.theme === "dark";
@@ -213,9 +213,9 @@ export function DotMatrixChart({ values }: { values: number[] }) {
       </svg>
     </div>
   );
-}
+});
 
-export function MonthlyAnalysisChart({
+export const MonthlyAnalysisChart = memo(function MonthlyAnalysisChart({
   monthlySeries,
   weeklySeries,
   currency,
@@ -374,4 +374,4 @@ export function MonthlyAnalysisChart({
       </div>
     </div>
   );
-}
+});

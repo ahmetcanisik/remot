@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Bell,
@@ -20,11 +20,11 @@ import {
   Square,
   Wallet,
 } from "lucide-react";
-import { AVATAR_COLORS, type NavTab } from "../../types";
+import type { ActiveTimer, NavTab } from "../../types";
 import { getTimerElapsedMs, useApp } from "../../store/AppContext";
 import { useAuth } from "../../store/AuthContext";
 import { getInitials, getSeenBadgesStorageKey } from "../../lib/auth";
-import { formatStopwatch } from "../../lib/analytics";
+import { AVATAR_COLORS } from "../../types";
 import { RemotLogo } from "../brand/RemotLogo";
 
 export interface UpdateBannerProps {
@@ -74,6 +74,167 @@ function loadSeenBadges(storageKey: string): SeenBadgeMap {
   }
 }
 
+import { formatStopwatch } from "../../lib/analytics";
+
+const SidebarTimerSection = memo(function SidebarTimerSection({
+  collapsed,
+  timer,
+  timerProjectName,
+  update,
+  onStopAndSave,
+  onOpenTimer,
+}: {
+  collapsed: boolean;
+  timer: ActiveTimer | null;
+  timerProjectName?: string;
+  update?: UpdateBannerProps;
+  onStopAndSave: () => void;
+  onOpenTimer: () => void;
+}) {
+  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(timer));
+
+  useEffect(() => {
+    setElapsed(getTimerElapsedMs(timer));
+    if (!timer?.running) return;
+    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(timer)), 500);
+    return () => window.clearInterval(id);
+  }, [timer]);
+
+  if (collapsed) {
+    return (
+      <div className="flex justify-center pt-2 shrink-0">
+        {update?.availableVersion ? (
+          <button
+            onClick={update.onInstall}
+            disabled={update.status === "downloading"}
+            title={`Update v${update.availableVersion} available`}
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${update.status === "downloading" ? "animate-spin" : ""}`} />
+          </button>
+        ) : timer ? (
+          <button
+            onClick={onStopAndSave}
+            title={`Stop & Log (${formatStopwatch(elapsed)})`}
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 relative"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+            {timer.running && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
+            )}
+          </button>
+        ) : (
+          <button
+            onClick={onOpenTimer}
+            title="Start Timer"
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90"
+          >
+            <Play className="h-4 w-4 fill-current" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-[22px] bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] p-4 flex flex-col gap-3 shrink-0 mt-3">
+      {update?.availableVersion ? (
+        <>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wide opacity-70">
+              Update Ready
+            </div>
+            <div className="text-[17px] font-extrabold tracking-tight mt-0.5 tabular-nums">
+              v{update.availableVersion}
+            </div>
+            <div className="text-[11px] font-medium opacity-80 mt-0.5">
+              {update.status === "downloading"
+                ? `Downloading ${Math.round(update.progress ?? 0)}%...`
+                : "New release available."}
+            </div>
+          </div>
+          <button
+            onClick={update.onInstall}
+            disabled={update.status === "downloading"}
+            className="w-full rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 disabled:opacity-60 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+          >
+            {update.status === "downloading" ? "Updating..." : "Update Now"}
+          </button>
+        </>
+      ) : timer ? (
+        <>
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wide opacity-70">
+                {timer.running ? "Tracking" : "Paused"}
+              </span>
+              <span className="h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
+            </div>
+            <div className="text-[22px] font-extrabold tracking-tight tabular-nums mt-0.5">
+              {formatStopwatch(elapsed)}
+            </div>
+            <div className="text-[11px] font-semibold opacity-80 truncate">
+              {timerProjectName ?? "Session"}
+            </div>
+          </div>
+          <button
+            onClick={onStopAndSave}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+          >
+            <Square className="h-3 w-3 fill-current" />
+            Stop & Log
+          </button>
+        </>
+      ) : (
+        <>
+          <div>
+            <div className="text-[15px] font-extrabold tracking-tight leading-snug">
+              Track Session
+            </div>
+            <div className="text-[11px] font-medium opacity-75 mt-1 leading-snug">
+              Log live billable hours across projects.
+            </div>
+          </div>
+          <button
+            onClick={onOpenTimer}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            Start Timer
+          </button>
+        </>
+      )}
+    </div>
+  );
+});
+
+const MobileTimerPill = memo(function MobileTimerPill({
+  timer,
+  onClick,
+}: {
+  timer: ActiveTimer | null;
+  onClick: () => void;
+}) {
+  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(timer));
+
+  useEffect(() => {
+    setElapsed(getTimerElapsedMs(timer));
+    if (!timer?.running) return;
+    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(timer)), 500);
+    return () => window.clearInterval(id);
+  }, [timer]);
+
+  if (!timer) return null;
+  return (
+    <button
+      onClick={onClick}
+      className="rounded-full bg-[var(--t-accent)] px-2.5 py-1 text-[11px] font-bold text-[var(--t-accent-ink)] tabular-nums"
+    >
+      {formatStopwatch(elapsed)}
+    </button>
+  );
+});
+
 export function AppShell({
   activeTab,
   onSelectTab,
@@ -85,7 +246,6 @@ export function AppShell({
   const { state, syncStatus, stopAndSaveTimer } = useApp();
   const { currentUser, lockWorkspace, signOut } = useAuth();
   const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? "default");
-  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
   const [bellOpen, setBellOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -96,13 +256,6 @@ export function AppShell({
   useEffect(() => {
     setSeenBadges(loadSeenBadges(seenBadgesKey));
   }, [seenBadgesKey]);
-
-  useEffect(() => {
-    setElapsed(getTimerElapsedMs(state.timer));
-    if (!state.timer?.running) return;
-    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(state.timer)), 500);
-    return () => window.clearInterval(id);
-  }, [state.timer]);
 
   useEffect(() => {
     try {
@@ -380,7 +533,7 @@ export function AppShell({
                   onClick={() => handleSelectTab(item.id)}
                   title={collapsed ? item.label : undefined}
                   aria-label={item.label}
-                  className={`relative flex items-center rounded-full text-[13.5px] font-semibold transition-all cursor-pointer shrink-0 ${
+                  className={`relative flex items-center rounded-full text-[13.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
                     collapsed
                       ? "h-10 w-10 mx-auto justify-center px-0"
                       : "justify-between px-4 py-2.5"
@@ -409,108 +562,14 @@ export function AppShell({
         </div>
 
         {/* Bottom Accent Card (Timer / Update) */}
-        {collapsed ? (
-          <div className="flex justify-center pt-2 shrink-0">
-            {update?.availableVersion ? (
-              <button
-                onClick={update.onInstall}
-                disabled={update.status === "downloading"}
-                title={`Update v${update.availableVersion} available`}
-                className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-60"
-              >
-                <RefreshCw className={`h-4 w-4 ${update.status === "downloading" ? "animate-spin" : ""}`} />
-              </button>
-            ) : state.timer ? (
-              <button
-                onClick={stopAndSaveTimer}
-                title={`Stop & Log (${formatStopwatch(elapsed)})`}
-                className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 relative"
-              >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                {state.timer.running && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
-                )}
-              </button>
-            ) : (
-              <button
-                onClick={() => handleSelectTab("timer")}
-                title="Start Timer"
-                className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90"
-              >
-                <Play className="h-4 w-4 fill-current" />
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-[22px] bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] p-4 flex flex-col gap-3 shrink-0 mt-3">
-            {update?.availableVersion ? (
-              <>
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wide opacity-70">
-                    Update Ready
-                  </div>
-                  <div className="text-[17px] font-extrabold tracking-tight mt-0.5 tabular-nums">
-                    v{update.availableVersion}
-                  </div>
-                  <div className="text-[11px] font-medium opacity-80 mt-0.5">
-                    {update.status === "downloading"
-                      ? `Downloading ${Math.round(update.progress ?? 0)}%...`
-                      : "New release available."}
-                  </div>
-                </div>
-                <button
-                  onClick={update.onInstall}
-                  disabled={update.status === "downloading"}
-                  className="w-full rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 disabled:opacity-60 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                >
-                  {update.status === "downloading" ? "Updating..." : "Update Now"}
-                </button>
-              </>
-            ) : state.timer ? (
-              <>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wide opacity-70">
-                      {state.timer.running ? "Tracking" : "Paused"}
-                    </span>
-                    <span className="h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
-                  </div>
-                  <div className="text-[22px] font-extrabold tracking-tight tabular-nums mt-0.5">
-                    {formatStopwatch(elapsed)}
-                  </div>
-                  <div className="text-[11px] font-semibold opacity-80 truncate">
-                    {timerProject?.name ?? "Session"}
-                  </div>
-                </div>
-                <button
-                  onClick={stopAndSaveTimer}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                >
-                  <Square className="h-3 w-3 fill-current" />
-                  Stop & Log
-                </button>
-              </>
-            ) : (
-              <>
-                <div>
-                  <div className="text-[15px] font-extrabold tracking-tight leading-snug">
-                    Track Session
-                  </div>
-                  <div className="text-[11px] font-medium opacity-75 mt-1 leading-snug">
-                    Log live billable hours across projects.
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleSelectTab("timer")}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Start Timer
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        <SidebarTimerSection
+          collapsed={collapsed}
+          timer={state.timer}
+          timerProjectName={timerProject?.name}
+          update={update}
+          onStopAndSave={stopAndSaveTimer}
+          onOpenTimer={() => handleSelectTab("timer")}
+        />
       </aside>
 
       {/* Mobile Header */}
@@ -528,14 +587,7 @@ export function AppShell({
         </button>
 
         <div className="flex items-center gap-2">
-          {state.timer && (
-            <button
-              onClick={() => handleSelectTab("timer")}
-              className="rounded-full bg-[var(--t-accent)] px-2.5 py-1 text-[11px] font-bold text-[var(--t-accent-ink)] tabular-nums"
-            >
-              {formatStopwatch(elapsed)}
-            </button>
-          )}
+          <MobileTimerPill timer={state.timer} onClick={() => handleSelectTab("timer")} />
           <button
             onClick={() => setMobileSearchOpen((v) => !v)}
             className="h-9 w-9 rounded-full bg-[var(--t-shell-hover)] flex items-center justify-center"
@@ -587,7 +639,7 @@ export function AppShell({
 
       {/* Main Scrollable Canvas */}
       <main
-        className={`flex-1 md:h-full md:overflow-y-auto bg-[var(--t-canvas)] px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 flex flex-col gap-5 min-w-0 ${
+        className={`flex-1 md:h-full md:overflow-y-auto smooth-scroll bg-[var(--t-canvas)] px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 flex flex-col gap-5 min-w-0 ${
           isNordic ? "" : "md:rounded-[28px] rounded-t-[24px]"
         }`}
       >

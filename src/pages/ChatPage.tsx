@@ -374,7 +374,7 @@ export function ChatPage({
         <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-3">
           {/* Thread Card */}
           <div
-            className={`flex-1 min-h-0 overflow-y-auto rounded-[24px] bg-[var(--t-surface)] border transition-colors p-5 flex flex-col gap-3 ${
+            className={`flex-1 min-h-0 overflow-y-auto smooth-scroll rounded-[24px] bg-[var(--t-surface)] border transition-colors p-5 flex flex-col gap-3 ${
               dragOver
                 ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)]"
                 : "border-[var(--t-card-border)]"

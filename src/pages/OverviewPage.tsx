@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, Clock, MoreVertical, Plus, Timer, Upload, Zap } from "lucide-react";
 import type { Timeframe } from "../types";
 import { useApp } from "../store/AppContext";
@@ -45,18 +45,26 @@ export function OverviewPage({
   const [timeframe, setTimeframe] = useState<Timeframe>("month");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const metrics = computeOverviewMetrics(
-    state.entries,
-    state.projects,
-    timeframe,
-    state.settings.monthlyGoal
+  const metrics = useMemo(
+    () =>
+      computeOverviewMetrics(
+        state.entries,
+        state.projects,
+        timeframe,
+        state.settings.monthlyGoal
+      ),
+    [state.entries, state.projects, timeframe, state.settings.monthlyGoal]
   );
 
-  const todayFormatted = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date());
+  const todayFormatted = useMemo(
+    () =>
+      new Intl.DateTimeFormat("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }).format(new Date()),
+    []
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -140,7 +148,7 @@ export function OverviewPage({
       {/* Bento Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Left Tall Card: Earnings + Bubbles + Bars */}
-        <div className="lg:col-span-5 xl:col-span-4 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5 sm:p-6 flex flex-col justify-between">
+        <div className="lg:col-span-5 xl:col-span-4 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5 sm:p-6 flex flex-col justify-between gpu-card">
           <div>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -222,7 +230,7 @@ export function OverviewPage({
               {/* Billable Time */}
               <div
                 onClick={onOpenTimer}
-                className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5 flex flex-col justify-between flex-1 min-h-[126px] cursor-pointer hover:border-[var(--t-border-hover)] transition-all"
+                className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5 flex flex-col justify-between flex-1 min-h-[126px] cursor-pointer hover:border-[var(--t-border-hover)] transition-colors gpu-card"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2.5">

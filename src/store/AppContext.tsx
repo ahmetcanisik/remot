@@ -1,4 +1,13 @@
-import React, { createContext, useContext, useEffect, useReducer, useRef, useState } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import {
   mergeCustomPlatform,
   type ActiveTimer,
@@ -538,40 +547,45 @@ export function AppProvider({
     }
   }, [accountProfile?.name, accountProfile?.email, state.settings.name, state.settings.email]);
 
-  const stopAndSaveTimer = () => {
-    if (!state.timer) return;
-    const elapsedMs = getTimerElapsedMs(state.timer);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const stopAndSaveTimer = useCallback(() => {
+    const current = stateRef.current;
+    if (!current.timer) return;
+    const elapsedMs = getTimerElapsedMs(current.timer);
     const hours = Math.max(0.05, Number((elapsedMs / 3_600_000).toFixed(2)));
     const today = new Date().toISOString().slice(0, 10);
     dispatch({
       type: "ADD_ENTRY",
       payload: {
-        projectId: state.timer.projectId,
-        title: state.timer.title || "Timed Session",
+        projectId: current.timer.projectId,
+        title: current.timer.title || "Timed Session",
         date: today,
         hours,
         quantity: 1,
-        rate: state.timer.rate,
+        rate: current.timer.rate,
         status: "pending_payout",
       },
     });
     dispatch({ type: "DISCARD_TIMER" });
-  };
+  }, []);
 
-  const importExtractedData = (items: ExtractedImportItem[]) => {
+  const importExtractedData = useCallback((items: ExtractedImportItem[]) => {
+    const current = stateRef.current;
     const selected = items.filter((item) => item.selected);
     if (selected.length === 0) {
       return { addedEntries: 0, addedProjects: 0 };
     }
 
     const existingByName = new Map(
-      state.projects.map((p) => [p.name.trim().toLowerCase(), p])
+      current.projects.map((p) => [p.name.trim().toLowerCase(), p])
     );
     const projectsToAdd: Project[] = [];
     const now = new Date().toISOString();
 
     for (const item of selected) {
-      if (item.projectId && state.projects.some((p) => p.id === item.projectId)) {
+      if (item.projectId && current.projects.some((p) => p.id === item.projectId)) {
         continue;
       }
       const cleanName = item.projectName.trim() || "Other";
@@ -580,7 +594,7 @@ export function AppProvider({
 
       const preset = PROJECT_PRESETS.find((p) => p.name.toLowerCase() === key);
       const color =
-        preset?.color ?? COLOR_CYCLE[(state.projects.length + projectsToAdd.length) % COLOR_CYCLE.length];
+        preset?.color ?? COLOR_CYCLE[(current.projects.length + projectsToAdd.length) % COLOR_CYCLE.length];
       const nextProject: Project = {
         id: uid("prj"),
         name: preset?.name ?? cleanName,
@@ -599,7 +613,7 @@ export function AppProvider({
       projectsToAdd.push(nextProject);
     }
 
-    const allProjects = [...state.projects, ...projectsToAdd];
+    const allProjects = [...current.projects, ...projectsToAdd];
     const entriesToAdd: WorkEntry[] = selected.map((item) => {
       let resolvedId = item.projectId;
       if (!resolvedId || !allProjects.some((p) => p.id === resolvedId)) {
@@ -631,64 +645,134 @@ export function AppProvider({
     });
 
     return { addedEntries: entriesToAdd.length, addedProjects: projectsToAdd.length };
-  };
+  }, []);
 
-  const importJson = (jsonText: string): boolean => {
-    try {
-      const parsed = JSON.parse(jsonText) as LegacyRawState;
-      if (
-        parsed &&
-        (Array.isArray(parsed.projects) || Array.isArray(parsed.platforms)) &&
-        Array.isArray(parsed.entries) &&
-        parsed.settings
-      ) {
-        const next = normalizeState({ ...parsed, timer: null }, true);
-        if (accountProfile) {
-          next.settings.name = accountProfile.name;
-          next.settings.email = accountProfile.email;
+  const profileName = accountProfile?.name;
+  const profileEmail = accountProfile?.email;
+
+  const importJson = useCallback(
+    (jsonText: string): boolean => {
+      try {
+        const parsed = JSON.parse(jsonText) as LegacyRawState;
+        if (
+          parsed &&
+          (Array.isArray(parsed.projects) || Array.isArray(parsed.platforms)) &&
+          Array.isArray(parsed.entries) &&
+          parsed.settings
+        ) {
+          const next = normalizeState({ ...parsed, timer: null }, true);
+          if (profileName && profileEmail) {
+            next.settings.name = profileName;
+            next.settings.email = profileEmail;
+          }
+          dispatch({ type: "REPLACE_STATE", payload: next });
+          return true;
         }
-        dispatch({ type: "REPLACE_STATE", payload: next });
-        return true;
+        return false;
+      } catch {
+        return false;
       }
-      return false;
-    } catch {
-      return false;
-    }
-  };
+    },
+    [profileName, profileEmail]
+  );
 
-  const clearAllData = () => {
+  const clearAllData = useCallback(() => {
     const empty = createEmptyState();
-    if (accountProfile) {
-      empty.settings.name = accountProfile.name;
-      empty.settings.email = accountProfile.email;
+    if (profileName && profileEmail) {
+      empty.settings.name = profileName;
+      empty.settings.email = profileEmail;
     }
     dispatch({ type: "REPLACE_STATE", payload: empty });
-  };
+  }, [profileName, profileEmail]);
 
-  const value: AppContextValue = {
-    state,
-    syncStatus,
-    addProject: (p) => dispatch({ type: "ADD_PROJECT", payload: p }),
-    updateProject: (p) => dispatch({ type: "UPDATE_PROJECT", payload: p }),
-    deleteProject: (id) => dispatch({ type: "DELETE_PROJECT", payload: id }),
-    addEntry: (e) => dispatch({ type: "ADD_ENTRY", payload: e }),
-    updateEntry: (e) => dispatch({ type: "UPDATE_ENTRY", payload: e }),
-    deleteEntry: (id) => dispatch({ type: "DELETE_ENTRY", payload: id }),
-    setEntryStatus: (id, status) => dispatch({ type: "SET_ENTRY_STATUS", payload: { id, status } }),
-    startTimer: (projectId, title, rate) => dispatch({ type: "START_TIMER", payload: { projectId, title, rate } }),
-    pauseTimer: () => dispatch({ type: "PAUSE_TIMER" }),
-    resumeTimer: () => dispatch({ type: "RESUME_TIMER" }),
-    updateTimerMeta: (meta) => dispatch({ type: "UPDATE_TIMER_META", payload: meta }),
-    stopAndSaveTimer,
-    discardTimer: () => dispatch({ type: "DISCARD_TIMER" }),
-    updateSettings: (partial) => dispatch({ type: "UPDATE_SETTINGS", payload: partial }),
-    completeSetup: () => dispatch({ type: "COMPLETE_SETUP" }),
-    resetSetup: () => dispatch({ type: "RESET_SETUP" }),
-    importExtractedData,
-    importJson,
-    loadSampleData: () => dispatch({ type: "REPLACE_STATE", payload: createSeedState() }),
-    clearAllData,
-  };
+  const addProject = useCallback((p: Omit<Project, "id" | "createdAt">) => dispatch({ type: "ADD_PROJECT", payload: p }), []);
+  const updateProject = useCallback((p: Project) => dispatch({ type: "UPDATE_PROJECT", payload: p }), []);
+  const deleteProject = useCallback((id: string) => dispatch({ type: "DELETE_PROJECT", payload: id }), []);
+  const addEntry = useCallback(
+    (e: Omit<WorkEntry, "id" | "createdAt" | "grossAmount" | "feeAmount" | "netAmount">) =>
+      dispatch({ type: "ADD_ENTRY", payload: e }),
+    []
+  );
+  const updateEntry = useCallback((e: WorkEntry) => dispatch({ type: "UPDATE_ENTRY", payload: e }), []);
+  const deleteEntry = useCallback((id: string) => dispatch({ type: "DELETE_ENTRY", payload: id }), []);
+  const setEntryStatus = useCallback(
+    (id: string, status: WorkStatus) => dispatch({ type: "SET_ENTRY_STATUS", payload: { id, status } }),
+    []
+  );
+  const startTimer = useCallback(
+    (projectId: string, title: string, rate: number) =>
+      dispatch({ type: "START_TIMER", payload: { projectId, title, rate } }),
+    []
+  );
+  const pauseTimer = useCallback(() => dispatch({ type: "PAUSE_TIMER" }), []);
+  const resumeTimer = useCallback(() => dispatch({ type: "RESUME_TIMER" }), []);
+  const updateTimerMeta = useCallback(
+    (meta: { projectId?: string; title?: string; rate?: number }) =>
+      dispatch({ type: "UPDATE_TIMER_META", payload: meta }),
+    []
+  );
+  const discardTimer = useCallback(() => dispatch({ type: "DISCARD_TIMER" }), []);
+  const updateSettings = useCallback(
+    (partial: Partial<UserSettings>) => dispatch({ type: "UPDATE_SETTINGS", payload: partial }),
+    []
+  );
+  const completeSetup = useCallback(() => dispatch({ type: "COMPLETE_SETUP" }), []);
+  const resetSetup = useCallback(() => dispatch({ type: "RESET_SETUP" }), []);
+  const loadSampleData = useCallback(
+    () => dispatch({ type: "REPLACE_STATE", payload: createSeedState() }),
+    []
+  );
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      state,
+      syncStatus,
+      addProject,
+      updateProject,
+      deleteProject,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      setEntryStatus,
+      startTimer,
+      pauseTimer,
+      resumeTimer,
+      updateTimerMeta,
+      stopAndSaveTimer,
+      discardTimer,
+      updateSettings,
+      completeSetup,
+      resetSetup,
+      importExtractedData,
+      importJson,
+      loadSampleData,
+      clearAllData,
+    }),
+    [
+      state,
+      syncStatus,
+      addProject,
+      updateProject,
+      deleteProject,
+      addEntry,
+      updateEntry,
+      deleteEntry,
+      setEntryStatus,
+      startTimer,
+      pauseTimer,
+      resumeTimer,
+      updateTimerMeta,
+      stopAndSaveTimer,
+      discardTimer,
+      updateSettings,
+      completeSetup,
+      resetSetup,
+      importExtractedData,
+      importJson,
+      loadSampleData,
+      clearAllData,
+    ]
+  );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

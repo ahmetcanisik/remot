@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { PROJECT_COLORS, type WorkEntry, type WorkStatus } from "../types";
 import { useApp } from "../store/AppContext";
@@ -50,33 +50,38 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
     setPage(1);
   }, [statusFilter, projectFilter, searchQuery]);
 
-  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
+  const projectMap = useMemo(
+    () => new Map(state.projects.map((p) => [p.id, p])),
+    [state.projects]
+  );
 
-  const filtered = state.entries
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .filter((e) => {
-      if (statusFilter !== "all" && e.status !== statusFilter) return false;
-      if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
-      const q = searchQuery.trim().toLowerCase();
-      if (q) {
-        const prj = projectMap.get(e.projectId);
-        const pName = prj?.name.toLowerCase() ?? "";
-        const pPlatform = prj?.platform.toLowerCase() ?? "";
-        return e.title.toLowerCase().includes(q) || pName.includes(q) || pPlatform.includes(q);
-      }
-      return true;
-    });
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.entries
+      .slice()
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .filter((e) => {
+        if (statusFilter !== "all" && e.status !== statusFilter) return false;
+        if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
+        if (q) {
+          const prj = projectMap.get(e.projectId);
+          const pName = prj?.name.toLowerCase() ?? "";
+          const pPlatform = prj?.platform.toLowerCase() ?? "";
+          return e.title.toLowerCase().includes(q) || pName.includes(q) || pPlatform.includes(q);
+        }
+        return true;
+      });
+  }, [state.entries, statusFilter, projectFilter, searchQuery, projectMap]);
 
-  const paged = paginate(filtered, page, PAGE_SIZE);
+  const paged = useMemo(() => paginate(filtered, page, PAGE_SIZE), [filtered, page]);
 
-  const counts = {
-    all: state.entries.length,
-    active: state.entries.filter((e) => e.status === "active").length,
-    review: state.entries.filter((e) => e.status === "review").length,
-    pending_payout: state.entries.filter((e) => e.status === "pending_payout").length,
-    paid: state.entries.filter((e) => e.status === "paid").length,
-  };
+  const counts = useMemo(() => {
+    const c = { all: state.entries.length, active: 0, review: 0, pending_payout: 0, paid: 0 };
+    for (const e of state.entries) {
+      c[e.status] += 1;
+    }
+    return c;
+  }, [state.entries]);
 
   return (
     <div className="flex flex-col gap-5">

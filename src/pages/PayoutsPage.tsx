@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CheckCircle2, Download, Upload } from "lucide-react";
 import { useApp } from "../store/AppContext";
 import { downloadTextFile, entriesToCsv, formatCurrency } from "../lib/analytics";
@@ -13,26 +13,33 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
   const { state, setEntryStatus } = useApp();
   const [pendingPage, setPendingPage] = useState(1);
   const [paidPage, setPaidPage] = useState(1);
-  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
-  const ym = new Date().toISOString().slice(0, 7);
+  const projectMap = useMemo(
+    () => new Map(state.projects.map((p) => [p.id, p])),
+    [state.projects]
+  );
+  const ym = useMemo(() => new Date().toISOString().slice(0, 7), []);
 
-  const pending = state.entries
-    .filter((e) => e.status === "pending_payout" || e.status === "review")
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const { pending, paid, pendingTotal, clearedMonth, totalFees, netTotal } = useMemo(() => {
+    const pList = state.entries
+      .filter((e) => e.status === "pending_payout" || e.status === "review")
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const paidList = state.entries
+      .filter((e) => e.status === "paid")
+      .sort((a, b) => (b.paidAt ?? b.date).localeCompare(a.paidAt ?? a.date));
+    return {
+      pending: pList,
+      paid: paidList,
+      pendingTotal: pList.reduce((s, e) => s + e.netAmount, 0),
+      clearedMonth: paidList
+        .filter((e) => (e.paidAt ?? e.date).startsWith(ym))
+        .reduce((s, e) => s + e.netAmount, 0),
+      totalFees: state.entries.reduce((s, e) => s + e.feeAmount, 0),
+      netTotal: paidList.reduce((s, e) => s + e.netAmount, 0),
+    };
+  }, [state.entries, ym]);
 
-  const paid = state.entries
-    .filter((e) => e.status === "paid")
-    .sort((a, b) => (b.paidAt ?? b.date).localeCompare(a.paidAt ?? a.date));
-
-  const pagedPending = paginate(pending, pendingPage, PAGE_SIZE);
-  const pagedPaid = paginate(paid, paidPage, PAGE_SIZE);
-
-  const pendingTotal = pending.reduce((s, e) => s + e.netAmount, 0);
-  const clearedMonth = paid
-    .filter((e) => (e.paidAt ?? e.date).startsWith(ym))
-    .reduce((s, e) => s + e.netAmount, 0);
-  const totalFees = state.entries.reduce((s, e) => s + e.feeAmount, 0);
-  const netTotal = paid.reduce((s, e) => s + e.netAmount, 0);
+  const pagedPending = useMemo(() => paginate(pending, pendingPage, PAGE_SIZE), [pending, pendingPage]);
+  const pagedPaid = useMemo(() => paginate(paid, paidPage, PAGE_SIZE), [paid, paidPage]);
 
   const handleExportCsv = () => {
     const csv = entriesToCsv(state.entries, state.projects);

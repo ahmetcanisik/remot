@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { PROJECT_COLORS, type Project, type Sector } from "../types";
 import { useApp } from "../store/AppContext";
@@ -17,32 +17,44 @@ export function ProjectsPage({ searchQuery, onOpenExternal }: ProjectsPageProps)
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
 
-  const sectors = ["All", ...Array.from(new Set(state.projects.map((p) => p.sector)))];
-
-  const filtered = state.projects.filter((p) => {
-    const matchSector = selectedSector === "All" || p.sector === selectedSector;
-    const q = searchQuery.trim().toLowerCase();
-    const matchQuery =
-      !q ||
-      p.name.toLowerCase().includes(q) ||
-      p.platform.toLowerCase().includes(q) ||
-      p.sector.toLowerCase().includes(q);
-    return matchSector && matchQuery;
-  });
-
-  const existingNames = new Set(state.projects.map((p) => p.name.toLowerCase()));
-  const quickPresets = PROJECT_PRESETS.filter((p) => !existingNames.has(p.name.toLowerCase())).slice(
-    0,
-    6
+  const sectors = useMemo(
+    () => ["All", ...Array.from(new Set(state.projects.map((p) => p.sector)))],
+    [state.projects]
   );
 
-  const statsForProject = (id: string) => {
-    const list = state.entries.filter((e) => e.projectId === id);
-    const net = list.reduce((s, e) => s + e.netAmount, 0);
-    const hours = list.reduce((s, e) => s + e.hours, 0);
-    const effective = hours > 0 ? net / hours : 0;
-    return { net, hours, count: list.length, effective };
-  };
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.projects.filter((p) => {
+      const matchSector = selectedSector === "All" || p.sector === selectedSector;
+      const matchQuery =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.platform.toLowerCase().includes(q) ||
+        p.sector.toLowerCase().includes(q);
+      return matchSector && matchQuery;
+    });
+  }, [state.projects, selectedSector, searchQuery]);
+
+  const quickPresets = useMemo(() => {
+    const existingNames = new Set(state.projects.map((p) => p.name.toLowerCase()));
+    return PROJECT_PRESETS.filter((p) => !existingNames.has(p.name.toLowerCase())).slice(0, 6);
+  }, [state.projects]);
+
+  const statsMap = useMemo(() => {
+    const map = new Map<string, { net: number; hours: number; count: number; effective: number }>();
+    for (const e of state.entries) {
+      const cur = map.get(e.projectId) ?? { net: 0, hours: 0, count: 0, effective: 0 };
+      const net = cur.net + e.netAmount;
+      const hours = cur.hours + e.hours;
+      map.set(e.projectId, {
+        net,
+        hours,
+        count: cur.count + 1,
+        effective: hours > 0 ? net / hours : 0,
+      });
+    }
+    return map;
+  }, [state.entries]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -128,7 +140,7 @@ export function ProjectsPage({ searchQuery, onOpenExternal }: ProjectsPageProps)
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filtered.map((p) => {
-            const st = statsForProject(p.id);
+            const st = statsMap.get(p.id) ?? { net: 0, hours: 0, count: 0, effective: 0 };
             const color = PROJECT_COLORS[p.color] ?? PROJECT_COLORS.lavender;
             return (
               <div
