@@ -19,6 +19,7 @@ import { LockScreen } from "./pages/LockScreen";
 import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
+import { CommandPalette } from "./components/ui/CommandPalette";
 
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -81,6 +82,18 @@ function RemotApp({
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const chatSessions = state.chatSessions ?? [];
   const [activeChatId, setActiveChatId] = useState<string | null>(
@@ -204,6 +217,7 @@ function RemotApp({
         onSelectTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onOpenCommandPalette={() => setPaletteOpen(true)}
         update={{
           availableVersion:
             updater.platform !== "web" &&
@@ -298,6 +312,17 @@ function RemotApp({
           setImportInitialFile(null);
         }}
         onOpenSettings={() => setActiveTab("settings")}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={setActiveTab}
+        onQuickLog={() => {
+          setEditingEntry(null);
+          setLogModalOpen(true);
+        }}
+        onOpenImport={() => openImport()}
       />
     </>
   );

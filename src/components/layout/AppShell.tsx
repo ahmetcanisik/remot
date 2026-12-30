@@ -42,6 +42,7 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onOpenCommandPalette?: () => void;
   children: React.ReactNode;
   update?: UpdateBannerProps;
 }
@@ -242,6 +243,7 @@ export function AppShell({
   onSelectTab,
   searchQuery,
   onSearchChange,
+  onOpenCommandPalette,
   children,
   update,
 }: AppShellProps) {
@@ -693,6 +695,16 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                title="Command Palette (Ctrl/Cmd + K)"
+                className="btn-secondary hidden lg:inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-3 py-2 text-[11px] font-bold text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+              >
+                <span className="font-mono">⌘K</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
               <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
               <input
