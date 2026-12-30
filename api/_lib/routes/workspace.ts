@@ -62,6 +62,17 @@ function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
           PRIMARY KEY (user_id, id)
         )
       `,
+      sql`
+        CREATE TABLE IF NOT EXISTS chat_sessions (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          id TEXT NOT NULL,
+          title TEXT NOT NULL DEFAULT 'New Chat',
+          messages JSONB NOT NULL DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, id)
+        )
+      `,
     ])
       .then(() => undefined)
       .catch((err) => {
@@ -129,6 +140,14 @@ interface NoteInput {
   updatedAt: string;
 }
 
+interface ChatSessionInput {
+  id: string;
+  title: string;
+  messages: Array<{ id: string; role: "user" | "assistant"; content: string; createdAt: string }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
 function safeIso(value: unknown, fallbackIso: string): string {
   if (typeof value !== "string" || !value.trim()) return fallbackIso;
   const ms = Date.parse(value);
@@ -136,11 +155,12 @@ function safeIso(value: unknown, fallbackIso: string): string {
 }
 
 async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) {
-  const [projectRows, entryRows, todoRows, noteRows, settingsRows] = await Promise.all([
+  const [projectRows, entryRows, todoRows, noteRows, chatRows, settingsRows] = await Promise.all([
     sql`SELECT * FROM platforms WHERE user_id = ${userId} ORDER BY created_at ASC`,
     sql`SELECT * FROM work_entries WHERE user_id = ${userId} ORDER BY work_date DESC, created_at DESC`,
     sql`SELECT * FROM todos WHERE user_id = ${userId} ORDER BY created_at DESC`,
     sql`SELECT * FROM notes WHERE user_id = ${userId} ORDER BY pinned DESC, updated_at DESC`,
+    sql`SELECT * FROM chat_sessions WHERE user_id = ${userId} ORDER BY updated_at DESC`,
     sql`SELECT * FROM user_settings WHERE user_id = ${userId} LIMIT 1`,
   ]);
 
@@ -218,6 +238,27 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     };
   });
 
+  const chatSessions = (chatRows as Array<Record<string, unknown>>).map((c) => {
+    const createdAt = new Date(String(c.created_at)).toISOString();
+    const rawMsgs = Array.isArray(c.messages) ? c.messages : [];
+    const messages = rawMsgs
+      .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+      .map((m) => ({
+        id: String(m.id ?? ""),
+        role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+        content: typeof m.content === "string" ? m.content : "",
+        createdAt: typeof m.createdAt === "string" ? m.createdAt : createdAt,
+      }))
+      .slice(0, 100);
+    return {
+      id: String(c.id),
+      title: String(c.title ?? "New Chat"),
+      messages,
+      createdAt,
+      updatedAt: c.updated_at ? new Date(String(c.updated_at)).toISOString() : createdAt,
+    };
+  });
+
   const s = (settingsRows as Array<Record<string, unknown>>)[0];
   let activeTimer: Record<string, unknown> | null = null;
   if (s?.active_timer && typeof s.active_timer === "object") {
@@ -272,6 +313,7 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     entries,
     todos,
     notes,
+    chatSessions,
     timer: activeTimer,
     timerUpdatedAt,
     settings,
@@ -349,12 +391,14 @@ export async function handleWorkspaceRoute(
     const rawEntries = Array.isArray(body.entries) ? body.entries : [];
     const rawTodos = Array.isArray(body.todos) ? body.todos : [];
     const rawNotes = Array.isArray(body.notes) ? body.notes : [];
+    const rawChats = Array.isArray(body.chatSessions) ? body.chatSessions : [];
 
     if (
       rawProjects.length > 200 ||
       rawEntries.length > 5000 ||
       rawTodos.length > 1000 ||
-      rawNotes.length > 1000
+      rawNotes.length > 1000 ||
+      rawChats.length > 100
     ) {
       sendError(res, 400, "Workspace exceeds maximum allowed size.");
       return true;
@@ -488,6 +532,32 @@ export async function handleWorkspaceRoute(
       });
     }
 
+    const chatSessions: ChatSessionInput[] = [];
+    for (const item of rawChats) {
+      if (!item || typeof item !== "object") continue;
+      const c = item as Record<string, unknown>;
+      const id = toSafeString(c.id, 80);
+      if (!id) continue;
+      const createdAt = safeIso(c.createdAt, nowIso);
+      const rawMsgs = Array.isArray(c.messages) ? c.messages : [];
+      const messages = rawMsgs
+        .filter((m): m is Record<string, unknown> => Boolean(m && typeof m === "object"))
+        .slice(-100)
+        .map((m) => ({
+          id: toSafeString(m.id, 80, `msg-${Date.now()}`),
+          role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+          content: typeof m.content === "string" ? m.content.slice(0, 32_000) : "",
+          createdAt: safeIso(m.createdAt, createdAt),
+        }));
+      chatSessions.push({
+        id,
+        title: toSafeString(c.title, 100, "New Chat") || "New Chat",
+        messages,
+        createdAt,
+        updatedAt: safeIso(c.updatedAt, createdAt),
+      });
+    }
+
     const rawSettings =
       body.settings && typeof body.settings === "object"
         ? (body.settings as Record<string, unknown>)
@@ -543,6 +613,7 @@ export async function handleWorkspaceRoute(
       sql`DELETE FROM platforms WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM todos WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM notes WHERE user_id = ${auth.sub}`,
+      sql`DELETE FROM chat_sessions WHERE user_id = ${auth.sub}`,
       ...projects.map(
         (p) => sql`
           INSERT INTO platforms (
@@ -584,6 +655,16 @@ export async function handleWorkspaceRoute(
           ) VALUES (
             ${auth.sub}, ${n.id}, ${n.title}, ${n.content}, ${n.projectId ?? null},
             ${JSON.stringify(n.tags)}::jsonb, ${n.pinned}, ${n.createdAt}, ${n.updatedAt}
+          )
+        `
+      ),
+      ...chatSessions.map(
+        (c) => sql`
+          INSERT INTO chat_sessions (
+            user_id, id, title, messages, created_at, updated_at
+          ) VALUES (
+            ${auth.sub}, ${c.id}, ${c.title}, ${JSON.stringify(c.messages)}::jsonb,
+            ${c.createdAt}, ${c.updatedAt}
           )
         `
       ),

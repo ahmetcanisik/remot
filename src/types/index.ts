@@ -168,6 +168,7 @@ export interface AppState {
   entries: WorkEntry[];
   todos: TodoItem[];
   notes: NoteItem[];
+  chatSessions: ChatSession[];
   timer: ActiveTimer | null;
   timerUpdatedAt?: string | null;
   settings: UserSettings;

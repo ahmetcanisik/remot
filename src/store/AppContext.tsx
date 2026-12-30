@@ -12,6 +12,7 @@ import {
   mergeCustomPlatform,
   type ActiveTimer,
   type AppState,
+  type ChatSession,
   type CurrencyCode,
   type ExtractedImportItem,
   type NoteItem,
@@ -31,6 +32,7 @@ import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS
 import { api, WorkspaceConflictError, type WorkspacePayload } from "../lib/api";
 import {
   LEGACY_STATE_KEY,
+  loadChatSessions,
   loadLocalAiKey,
   saveLastTheme,
   saveLocalAiKey,
@@ -68,6 +70,9 @@ type Action =
   | { type: "UPDATE_NOTE"; payload: NoteItem }
   | { type: "TOGGLE_PIN_NOTE"; payload: string }
   | { type: "DELETE_NOTE"; payload: string }
+  | { type: "UPSERT_CHAT_SESSION"; payload: ChatSession }
+  | { type: "RENAME_CHAT_SESSION"; payload: { id: string; title: string } }
+  | { type: "DELETE_CHAT_SESSION"; payload: string }
   | { type: "START_TIMER"; payload: { projectId: string; title: string; rate: number } }
   | { type: "PAUSE_TIMER" }
   | { type: "RESUME_TIMER" }
@@ -271,6 +276,31 @@ function reducer(state: AppState, action: Action): AppState {
       };
     case "DELETE_NOTE":
       return { ...state, notes: (state.notes ?? []).filter((n) => n.id !== action.payload) };
+    case "UPSERT_CHAT_SESSION": {
+      const existing = state.chatSessions ?? [];
+      const idx = existing.findIndex((s) => s.id === action.payload.id);
+      const next =
+        idx >= 0
+          ? existing.map((s) => (s.id === action.payload.id ? action.payload : s))
+          : [action.payload, ...existing];
+      next.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      return { ...state, chatSessions: next };
+    }
+    case "RENAME_CHAT_SESSION": {
+      const clean = action.payload.title.trim().replace(/\s+/g, " ").slice(0, 80);
+      if (!clean) return state;
+      return {
+        ...state,
+        chatSessions: (state.chatSessions ?? []).map((s) =>
+          s.id === action.payload.id ? { ...s, title: clean, updatedAt: ts } : s
+        ),
+      };
+    }
+    case "DELETE_CHAT_SESSION":
+      return {
+        ...state,
+        chatSessions: (state.chatSessions ?? []).filter((s) => s.id !== action.payload),
+      };
     case "START_TIMER": {
       const timer: ActiveTimer = {
         projectId: action.payload.projectId,
@@ -459,6 +489,20 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
       };
     });
 
+  const rawChats = Array.isArray(raw.chatSessions) ? raw.chatSessions : [];
+  const chatSessions: ChatSession[] = rawChats
+    .filter((c): c is ChatSession => Boolean(c && typeof c.id === "string" && Array.isArray(c.messages)))
+    .map((c) => {
+      const createdAt = c.createdAt ?? new Date().toISOString();
+      return {
+        id: c.id,
+        title: typeof c.title === "string" && c.title.trim() ? c.title : "New Chat",
+        messages: c.messages,
+        createdAt,
+        updatedAt: c.updatedAt ?? createdAt,
+      };
+    });
+
   let timer: ActiveTimer | null = null;
   if (raw.timer && typeof raw.timer === "object") {
     const { platformId: legacyTimerPlatformId, ...restTimer } = raw.timer as ActiveTimer & {
@@ -494,6 +538,7 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
     entries,
     todos,
     notes,
+    chatSessions,
     timer,
     timerUpdatedAt: typeof raw.timerUpdatedAt === "string" ? raw.timerUpdatedAt : null,
     settings: {
@@ -585,6 +630,7 @@ function toWorkspacePayload(
     entries: snapshot.entries,
     todos: snapshot.todos ?? [],
     notes: snapshot.notes ?? [],
+    chatSessions: snapshot.chatSessions ?? [],
     timer: snapshot.timer,
     timerUpdatedAt: snapshot.timerUpdatedAt ?? null,
     settings: {
@@ -627,6 +673,9 @@ interface AppContextValue {
   updateNote: (note: NoteItem) => void;
   togglePinNote: (id: string) => void;
   deleteNote: (id: string) => void;
+  upsertChatSession: (session: ChatSession) => void;
+  renameChatSession: (id: string, title: string) => void;
+  deleteChatSession: (id: string) => void;
   startTimer: (projectId: string, title: string, rate: number) => void;
   pauseTimer: () => void;
   resumeTimer: () => void;
@@ -673,6 +722,12 @@ export function AppProvider({
       const localKey = loadLocalAiKey(accountId);
       if (localKey && !initial.settings.ai.apiKey) {
         initial.settings.ai.apiKey = localKey;
+      }
+      if ((initial.chatSessions?.length ?? 0) === 0) {
+        const legacyChats = loadChatSessions(accountId);
+        if (legacyChats.length > 0) {
+          initial.chatSessions = legacyChats;
+        }
       }
     }
     return initial;
@@ -735,6 +790,7 @@ export function AppProvider({
           entries: remote.entries,
           todos: remote.todos,
           notes: remote.notes,
+          chatSessions: remote.chatSessions,
           timer: remote.timer,
           timerUpdatedAt: remote.timerUpdatedAt ?? null,
           settings: {
@@ -851,12 +907,19 @@ export function AppProvider({
         const remoteState = normalizeRemotePayload(remote);
         const remoteRev = Math.max(1, Number(remote.revision) || 1);
 
-        // One-time migration: preserve pre-existing local AI key if cloud doesn't have one yet
+        // One-time migration: preserve pre-existing local AI key & legacy chats if cloud doesn't have them yet
         const preLocalKey = accountId ? loadLocalAiKey(accountId) : "";
         let needsMigrationPush = false;
         if (preLocalKey && !remoteState.settings.ai.apiKey) {
           remoteState.settings.ai.apiKey = preLocalKey;
           needsMigrationPush = true;
+        }
+        if (accountId && remoteState.chatSessions.length === 0) {
+          const legacyChats = loadChatSessions(accountId);
+          if (legacyChats.length > 0) {
+            remoteState.chatSessions = legacyChats;
+            needsMigrationPush = true;
+          }
         }
 
         const shouldMerge = dirtyRef.current;
@@ -1197,6 +1260,18 @@ export function AppProvider({
   const updateNote = useCallback((note: NoteItem) => dispatch({ type: "UPDATE_NOTE", payload: note }), []);
   const togglePinNote = useCallback((id: string) => dispatch({ type: "TOGGLE_PIN_NOTE", payload: id }), []);
   const deleteNote = useCallback((id: string) => dispatch({ type: "DELETE_NOTE", payload: id }), []);
+  const upsertChatSession = useCallback(
+    (session: ChatSession) => dispatch({ type: "UPSERT_CHAT_SESSION", payload: session }),
+    []
+  );
+  const renameChatSession = useCallback(
+    (id: string, title: string) => dispatch({ type: "RENAME_CHAT_SESSION", payload: { id, title } }),
+    []
+  );
+  const deleteChatSession = useCallback(
+    (id: string) => dispatch({ type: "DELETE_CHAT_SESSION", payload: id }),
+    []
+  );
   const startTimer = useCallback(
     (projectId: string, title: string, rate: number) =>
       dispatch({ type: "START_TIMER", payload: { projectId, title, rate } }),
@@ -1244,6 +1319,9 @@ export function AppProvider({
       updateNote,
       togglePinNote,
       deleteNote,
+      upsertChatSession,
+      renameChatSession,
+      deleteChatSession,
       startTimer,
       pauseTimer,
       resumeTimer,
@@ -1280,6 +1358,9 @@ export function AppProvider({
       updateNote,
       togglePinNote,
       deleteNote,
+      upsertChatSession,
+      renameChatSession,
+      deleteChatSession,
       startTimer,
       pauseTimer,
       resumeTimer,

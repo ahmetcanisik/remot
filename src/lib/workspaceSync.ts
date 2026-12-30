@@ -155,6 +155,11 @@ export function mergeWorkspaceStates(
   const entries = mergeCollection(base?.entries, local.entries, remote.entries);
   const todos = mergeCollection(base?.todos, local.todos ?? [], remote.todos ?? []);
   const notes = mergeCollection(base?.notes, local.notes ?? [], remote.notes ?? []);
+  const chatSessions = mergeCollection(
+    base?.chatSessions,
+    local.chatSessions ?? [],
+    remote.chatSessions ?? []
+  );
 
   // Timer merge: strictly newer timerUpdatedAt wins
   const localTimerTs = parseTimeMs(local.timerUpdatedAt);
@@ -190,6 +195,7 @@ export function mergeWorkspaceStates(
     entries,
     todos,
     notes,
+    chatSessions,
     timer,
     timerUpdatedAt,
     settings: {

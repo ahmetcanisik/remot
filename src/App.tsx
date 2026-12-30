@@ -5,7 +5,6 @@ import { AuthProvider, useAuth } from "./store/AuthContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
 import {
   getWorkspaceStorageKey,
-  loadChatSessions,
   loadLastTheme,
   saveChatSessions,
 } from "./lib/auth";
@@ -75,7 +74,7 @@ function RemotApp({
   accountId: string;
   onOpenLegal: (doc: LegalDoc) => void;
 }) {
-  const { state } = useApp();
+  const { state, upsertChatSession, renameChatSession, deleteChatSession } = useApp();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
   const [logModalOpen, setLogModalOpen] = useState(false);
@@ -83,11 +82,9 @@ function RemotApp({
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
 
-  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() =>
-    loadChatSessions(accountId)
-  );
+  const chatSessions = state.chatSessions ?? [];
   const [activeChatId, setActiveChatId] = useState<string | null>(
-    () => loadChatSessions(accountId)[0]?.id ?? null
+    () => (state.chatSessions ?? [])[0]?.id ?? null
   );
   const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -126,26 +123,14 @@ function RemotApp({
   };
 
   const handleRenameChat = (id: string, title: string) => {
-    const clean = title.trim().replace(/\s+/g, " ").slice(0, 80);
-    if (!clean) return;
-    setChatSessions((prev) =>
-      prev.map((session) =>
-        session.id === id
-          ? { ...session, title: clean, updatedAt: new Date().toISOString() }
-          : session
-      )
-    );
+    renameChatSession(id, title);
   };
 
   const handleDeleteChat = (id: string) => {
-    setChatSessions((prev) => {
-      const next = prev.filter((session) => session.id !== id);
-      if (activeChatId === id) {
-        setActiveChatId(next[0]?.id ?? null);
-      }
-      return next;
-    });
+    const remaining = chatSessions.filter((session) => session.id !== id);
+    deleteChatSession(id);
     if (activeChatId === id) {
+      setActiveChatId(remaining[0]?.id ?? null);
       setChatError(null);
     }
   };
@@ -173,29 +158,20 @@ function RemotApp({
 
     const existing = chatSessions.find((s) => s.id === activeChatId) ?? null;
     const prevMessages = existing?.messages ?? [];
-    const targetChatId = existing?.id ?? `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const targetChatId =
+      existing?.id ?? `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-    if (existing) {
-      setChatSessions((prev) =>
-        prev
-          .map((session) =>
-            session.id === targetChatId
-              ? { ...session, messages: [...session.messages, userMsg], updatedAt: now }
-              : session
-          )
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      );
-    } else {
-      const nextSession: ChatSession = {
-        id: targetChatId,
-        title: deriveChatTitle(clean),
-        messages: [userMsg],
-        createdAt: now,
-        updatedAt: now,
-      };
-      setChatSessions((prev) => [nextSession, ...prev]);
-      setActiveChatId(targetChatId);
-    }
+    const optimisticSession: ChatSession = existing
+      ? { ...existing, messages: [...existing.messages, userMsg], updatedAt: now }
+      : {
+          id: targetChatId,
+          title: deriveChatTitle(clean),
+          messages: [userMsg],
+          createdAt: now,
+          updatedAt: now,
+        };
+    upsertChatSession(optimisticSession);
+    if (!existing) setActiveChatId(targetChatId);
 
     setLoadingChatId(targetChatId);
     setChatError(null);
@@ -209,15 +185,11 @@ function RemotApp({
         content: reply,
         createdAt: replyTime,
       };
-      setChatSessions((prev) =>
-        prev
-          .map((session) =>
-            session.id === targetChatId
-              ? { ...session, messages: [...session.messages, assistantMsg], updatedAt: replyTime }
-              : session
-          )
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      );
+      upsertChatSession({
+        ...optimisticSession,
+        messages: [...optimisticSession.messages, assistantMsg],
+        updatedAt: replyTime,
+      });
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "AI request failed.");
     } finally {

@@ -43,6 +43,7 @@ export interface WorkspacePayload {
   entries: AppState["entries"];
   todos?: AppState["todos"];
   notes?: AppState["notes"];
+  chatSessions?: AppState["chatSessions"];
   timer: AppState["timer"];
   timerUpdatedAt?: string | null;
   settings: {
