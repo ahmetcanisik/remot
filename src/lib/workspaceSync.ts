@@ -140,6 +140,7 @@ function mergeSettings(
     currency: pick("currency"),
     monthlyGoal: pick("monthlyGoal"),
     weeklyHoursGoal: pick("weeklyHoursGoal"),
+    taxRatePercent: pick("taxRatePercent"),
     theme: pick("theme"),
     ai: mergeAiSettings(baseSettings?.ai, localSettings.ai, remoteSettings.ai),
     customPlatforms,

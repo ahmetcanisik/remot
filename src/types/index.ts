@@ -158,6 +158,7 @@ export interface UserSettings {
   currency: CurrencyCode;
   monthlyGoal: number;
   weeklyHoursGoal: number;
+  taxRatePercent?: number;
   theme: AppTheme;
   ai: AiSettings;
   customPlatforms?: string[];

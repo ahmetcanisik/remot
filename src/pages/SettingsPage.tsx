@@ -472,7 +472,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               <option value="TRY">TRY (₺)</option>
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-[var(--t-muted)]">Monthly Goal</span>
               <input
@@ -495,6 +495,22 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                 value={state.settings.weeklyHoursGoal}
                 onChange={(e) =>
                   updateSettings({ weeklyHoursGoal: Math.max(0, Number(e.target.value) || 0) })
+                }
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Tax Reserve %</span>
+              <input
+                type="number"
+                min="0"
+                max="60"
+                step="0.5"
+                value={state.settings.taxRatePercent ?? 0}
+                onChange={(e) =>
+                  updateSettings({
+                    taxRatePercent: Math.min(60, Math.max(0, Number(e.target.value) || 0)),
+                  })
                 }
                 className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
               />

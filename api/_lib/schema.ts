@@ -92,6 +92,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     currency TEXT NOT NULL DEFAULT 'USD',
     monthly_goal DOUBLE PRECISION NOT NULL DEFAULT 3500,
     weekly_hours_goal DOUBLE PRECISION NOT NULL DEFAULT 32,
+    tax_rate_percent DOUBLE PRECISION NOT NULL DEFAULT 0,
     theme TEXT NOT NULL DEFAULT 'obsidian',
     ai_provider TEXT NOT NULL DEFAULT 'gemini',
     ai_model TEXT NOT NULL DEFAULT 'gemini-2.5-flash-lite',
@@ -110,6 +111,7 @@ export const SCHEMA_STATEMENTS: string[] = [
   `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS ai_api_key_enc TEXT NOT NULL DEFAULT ''`,
   `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS workspace_revision BIGINT NOT NULL DEFAULT 1`,
   `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS timer_updated_at TIMESTAMPTZ`,
+  `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS tax_rate_percent DOUBLE PRECISION NOT NULL DEFAULT 0`,
   `CREATE TABLE IF NOT EXISTS todos (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     id TEXT NOT NULL,

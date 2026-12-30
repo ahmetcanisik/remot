@@ -34,6 +34,7 @@ function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS ai_api_key_enc TEXT NOT NULL DEFAULT ''`,
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS workspace_revision BIGINT NOT NULL DEFAULT 1`,
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS timer_updated_at TIMESTAMPTZ`,
+      sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS tax_rate_percent DOUBLE PRECISION NOT NULL DEFAULT 0`,
       sql`
         CREATE TABLE IF NOT EXISTS todos (
           user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -291,6 +292,7 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     currency: s ? String(s.currency) : "USD",
     monthlyGoal: s ? Number(s.monthly_goal) || 3500 : 3500,
     weeklyHoursGoal: s ? Number(s.weekly_hours_goal) || 32 : 32,
+    taxRatePercent: s ? Math.min(60, Math.max(0, Number(s.tax_rate_percent) || 0)) : 0,
     theme: s && VALID_THEMES.has(String(s.theme)) ? String(s.theme) : "obsidian",
     ai: {
       provider: s ? String(s.ai_provider) : "gemini",
@@ -572,6 +574,7 @@ export async function handleWorkspaceRoute(
       : "USD";
     const monthlyGoal = Math.max(0, toFiniteNumber(rawSettings.monthlyGoal, 3500));
     const weeklyHoursGoal = Math.max(0, toFiniteNumber(rawSettings.weeklyHoursGoal, 32));
+    const taxRatePercent = Math.min(60, Math.max(0, toFiniteNumber(rawSettings.taxRatePercent, 0)));
     const theme = VALID_THEMES.has(String(rawSettings.theme)) ? String(rawSettings.theme) : "obsidian";
     const aiProvider = VALID_AI_PROVIDERS.has(String(rawAi.provider))
       ? String(rawAi.provider)
@@ -670,11 +673,11 @@ export async function handleWorkspaceRoute(
       ),
       sql`
         INSERT INTO user_settings (
-          user_id, currency, monthly_goal, weekly_hours_goal, theme,
+          user_id, currency, monthly_goal, weekly_hours_goal, tax_rate_percent, theme,
           ai_provider, ai_model, ai_custom_model, ai_use_custom_model, ai_base_url, ai_api_key_enc,
           setup_completed, active_timer, timer_updated_at, custom_platforms, workspace_revision, updated_at
         ) VALUES (
-          ${auth.sub}, ${currency}, ${monthlyGoal}, ${weeklyHoursGoal}, ${theme},
+          ${auth.sub}, ${currency}, ${monthlyGoal}, ${weeklyHoursGoal}, ${taxRatePercent}, ${theme},
           ${aiProvider}, ${aiModel}, ${aiCustomModel}, ${aiUseCustomModel}, ${aiBaseUrl}, ${aiApiKeyEnc},
           ${setupCompleted}, ${activeTimerJson}::jsonb, ${timerUpdatedAt}, ${customPlatformsJson}::jsonb,
           ${nextRevision}, NOW()
@@ -683,6 +686,7 @@ export async function handleWorkspaceRoute(
           currency = EXCLUDED.currency,
           monthly_goal = EXCLUDED.monthly_goal,
           weekly_hours_goal = EXCLUDED.weekly_hours_goal,
+          tax_rate_percent = EXCLUDED.tax_rate_percent,
           theme = EXCLUDED.theme,
           ai_provider = EXCLUDED.ai_provider,
           ai_model = EXCLUDED.ai_model,

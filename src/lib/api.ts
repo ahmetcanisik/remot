@@ -50,6 +50,7 @@ export interface WorkspacePayload {
     currency: AppState["settings"]["currency"];
     monthlyGoal: number;
     weeklyHoursGoal: number;
+    taxRatePercent?: number;
     theme: AppState["settings"]["theme"];
     ai: Omit<AppState["settings"]["ai"], "apiKey"> & { apiKey?: string };
     customPlatforms?: string[];

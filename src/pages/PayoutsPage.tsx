@@ -117,6 +117,11 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
           <div className="text-2xl sm:text-[28px] font-bold tracking-tight mt-2 tabular-nums text-[var(--t-ink)]">
             {formatCurrency(netTotal, state.settings.currency, 0)}
           </div>
+          {(state.settings.taxRatePercent ?? 0) > 0 && (
+            <div className="text-[10px] font-semibold text-[var(--t-muted)] mt-1 tabular-nums">
+              Take-home: {formatCurrency(netTotal * (1 - (state.settings.taxRatePercent ?? 0) / 100), state.settings.currency, 0)}
+            </div>
+          )}
         </div>
       </div>
 

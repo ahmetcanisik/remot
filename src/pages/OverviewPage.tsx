@@ -213,6 +213,19 @@ export function OverviewPage({
                 </span>
               </div>
             </div>
+            {(state.settings.taxRatePercent ?? 0) > 0 && (
+              <div className="text-[11px] font-semibold text-[var(--t-muted)] mt-2 tabular-nums">
+                Est. take-home:{" "}
+                <span className="text-[var(--t-ink)] font-bold">
+                  {formatCurrency(
+                    metrics.totalEarnings * (1 - (state.settings.taxRatePercent ?? 0) / 100),
+                    state.settings.currency,
+                    0
+                  )}
+                </span>{" "}
+                ({state.settings.taxRatePercent}% tax reserve)
+              </div>
+            )}
           </div>
 
           <BubbleBreakdownChart items={metrics.breakdown} currency={state.settings.currency} />

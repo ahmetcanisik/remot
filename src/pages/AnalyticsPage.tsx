@@ -82,6 +82,11 @@ export function AnalyticsPage() {
     ? ["#B8B3F7", "#D4F35E", "#8E86F5", "#A3E635", "#71717A"]
     : ["#B8B3F7", "#222226", "#D4F35E", "#8E86F5", "#52525B"];
 
+  const taxRate = Math.min(60, Math.max(0, state.settings.taxRatePercent ?? 0));
+  const monthTaxReserve = (monthMetrics.totalEarnings * taxRate) / 100;
+  const monthTakeHome = monthMetrics.totalEarnings - monthTaxReserve;
+  const allTaxReserve = (allMetrics.totalEarnings * taxRate) / 100;
+
   return (
     <div className="flex flex-col gap-5">
       <div>
@@ -91,6 +96,50 @@ export function AnalyticsPage() {
         <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
           Sector distribution, hourly efficiency, and goals.
         </p>
+      </div>
+
+      {/* Tax Reserve & Take-Home */}
+      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Tax Reserve & Take-Home</h2>
+            <p className="text-[11px] font-medium text-[var(--t-muted)]">
+              {taxRate > 0
+                ? `Setting aside ${taxRate}% of net earnings for estimated taxes.`
+                : "Set a Tax Reserve % in Settings → Goals & Currency to estimate take-home income."}
+            </p>
+          </div>
+          <span className="rounded-full bg-[var(--t-surface-hover)] px-3 py-1 text-[11px] font-bold text-[var(--t-ink)] tabular-nums">
+            {taxRate}% rate
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Monthly Net</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {formatCurrency(monthMetrics.totalEarnings, state.settings.currency, 0)}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Est. Tax Reserve</div>
+            <div className="text-lg font-bold text-[var(--t-warning)] tabular-nums mt-1">
+              {formatCurrency(monthTaxReserve, state.settings.currency, 0)}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Take-Home (Month)</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {formatCurrency(monthTakeHome, state.settings.currency, 0)}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">All-Time Reserve</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {formatCurrency(allTaxReserve, state.settings.currency, 0)}
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Goal Progress */}

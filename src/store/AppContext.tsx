@@ -544,6 +544,10 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
     settings: {
       ...base.settings,
       ...rawSettings,
+      taxRatePercent:
+        typeof rawSettings.taxRatePercent === "number"
+          ? Math.min(60, Math.max(0, rawSettings.taxRatePercent))
+          : 0,
       theme:
         rawSettings.theme === "nordic" || rawSettings.theme === "dark"
           ? rawSettings.theme
@@ -637,6 +641,7 @@ function toWorkspacePayload(
       currency: snapshot.settings.currency,
       monthlyGoal: snapshot.settings.monthlyGoal,
       weeklyHoursGoal: snapshot.settings.weeklyHoursGoal,
+      taxRatePercent: snapshot.settings.taxRatePercent ?? 0,
       theme: snapshot.settings.theme,
       ai: snapshot.settings.ai, // encrypted at rest on server with AES-256-GCM
       customPlatforms: snapshot.settings.customPlatforms ?? [],
