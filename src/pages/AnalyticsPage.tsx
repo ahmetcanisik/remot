@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useApp } from "../store/AppContext";
 import { computeOverviewMetrics, formatCurrency, formatHours } from "../lib/analytics";
 import { convertCurrency } from "../lib/fx";
+import { computeMonthForecast } from "../lib/forecast";
 import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 
 export function AnalyticsPage() {
@@ -82,6 +83,18 @@ export function AnalyticsPage() {
     ? ["#B8B3F7", "#D4F35E", "#8E86F5", "#A3E635", "#71717A"]
     : ["#B8B3F7", "#222226", "#D4F35E", "#8E86F5", "#52525B"];
 
+  const forecast = useMemo(
+    () =>
+      computeMonthForecast(
+        state.entries,
+        state.projects,
+        state.settings.monthlyGoal,
+        state.settings.currency,
+        fxRates
+      ),
+    [state.entries, state.projects, state.settings.monthlyGoal, state.settings.currency, fxRates]
+  );
+
   const taxRate = Math.min(60, Math.max(0, state.settings.taxRatePercent ?? 0));
   const monthTaxReserve = (monthMetrics.totalEarnings * taxRate) / 100;
   const monthTakeHome = monthMetrics.totalEarnings - monthTaxReserve;
@@ -96,6 +109,62 @@ export function AnalyticsPage() {
         <p className="text-xs sm:text-[13px] font-medium text-[var(--t-muted)] mt-0.5">
           Sector distribution, hourly efficiency, and goals.
         </p>
+      </div>
+
+      {/* Month-End Forecast */}
+      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Month-End Forecast</h2>
+            <p className="text-[11px] font-medium text-[var(--t-muted)]">
+              Based on your current daily pace ({forecast.daysElapsed}/{forecast.daysInMonth} days elapsed).
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+              forecast.status === "ahead"
+                ? "bg-[var(--t-success-bg)] text-[var(--t-success)]"
+                : forecast.status === "behind"
+                ? "bg-[var(--t-danger-bg)] text-[var(--t-danger)]"
+                : "bg-[var(--t-info-bg)] text-[var(--t-info)]"
+            }`}
+          >
+            {forecast.status === "ahead"
+              ? "Ahead"
+              : forecast.status === "behind"
+              ? "Behind"
+              : "On Track"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Projected Month</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {formatCurrency(forecast.projectedMonthEnd, state.settings.currency, 0)}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Daily Pace</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {formatCurrency(forecast.dailyAverage, state.settings.currency, 0)}/day
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Needed / Day</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {forecast.goalGap > 0
+                ? `${formatCurrency(forecast.requiredDailyPace, state.settings.currency, 0)}/day`
+                : "Goal met"}
+            </div>
+          </div>
+          <div className="rounded-2xl bg-[var(--t-surface-subtle)] p-3.5">
+            <div className="text-[10px] font-bold uppercase text-[var(--t-muted)]">Days Left</div>
+            <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums mt-1">
+              {forecast.daysRemaining}d · {forecast.projectedGoalPct}%
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Tax Reserve & Take-Home */}

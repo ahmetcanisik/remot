@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Download, Upload } from "lucide-react";
+import { Calendar, CheckCircle2, Download, Upload } from "lucide-react";
 import { useApp } from "../store/AppContext";
 import { downloadTextFile, entriesToCsv, formatCurrency } from "../lib/analytics";
 import { convertCurrency } from "../lib/fx";
+import { buildPayoutCalendar } from "../lib/forecast";
 import { PROJECT_COLORS } from "../types";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
@@ -43,6 +44,10 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
 
   const pagedPending = useMemo(() => paginate(pending, pendingPage, PAGE_SIZE), [pending, pendingPage]);
   const pagedPaid = useMemo(() => paginate(paid, paidPage, PAGE_SIZE), [paid, paidPage]);
+  const schedule = useMemo(
+    () => buildPayoutCalendar(state.entries, state.projects, state.settings.currency, fxRates),
+    [state.entries, state.projects, state.settings.currency, fxRates]
+  );
 
   const handleExportCsv = () => {
     const csv = entriesToCsv(state.entries, state.projects);
@@ -124,6 +129,39 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
           )}
         </div>
       </div>
+
+      {/* Upcoming Payout Schedule */}
+      {schedule.length > 0 && (
+        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-[var(--t-primary)]" />
+              <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Upcoming Payout Schedule</h2>
+            </div>
+            <span className="text-[11px] font-semibold text-[var(--t-muted)] tabular-nums">
+              {schedule.length} payout date{schedule.length === 1 ? "" : "s"}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {schedule.slice(0, 8).map((group) => (
+              <div
+                key={group.expectedDate}
+                className="rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-border)] p-3.5 flex flex-col gap-1"
+              >
+                <div className="text-[11px] font-bold text-[var(--t-muted)] tabular-nums">
+                  {group.expectedDate}
+                </div>
+                <div className="text-lg font-bold text-[var(--t-ink)] tabular-nums">
+                  {formatCurrency(group.totalAmount, state.settings.currency, 2)}
+                </div>
+                <div className="text-[11px] text-[var(--t-muted)] truncate">
+                  {group.count} item{group.count === 1 ? "" : "s"} · {group.projectNames.join(", ")}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Pending Queue */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-5">
