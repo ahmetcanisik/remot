@@ -59,7 +59,7 @@
 - **Import payout files without duplicate headaches** — Drop a CSV, Excel, PDF, XML, or JSON statement and let AI turn it into clean entries. If a record already exists, `remot` highlights it and asks whether you want to skip, replace, or keep both.
 - **Ask AI plain questions about your work** — Get clear answers, tables, and goal estimates about your earnings using your preferred AI model. Set up your AI once and your chats, model, and encrypted key follow you across every device.
 - **Organize your day with Todos, Notes & Recurring rules** — Keep prioritized checklists with due dates, write searchable Markdown notes, and automate repeating retainers or weekly todos.
-- **Work faster & choose your look** — Jump anywhere with `Ctrl/Cmd + K`, minimize to the Linux system tray, switch between **Obsidian Lime**, **Dark Mode**, and **Nordic Calm**, and export your data anytime as **JSON**, **CSV**, **Excel (`.xlsx`)**, **XML**, or **PDF**.
+- **Work faster & choose your look** — Search across notes, tasks, todos, projects, settings, and features from the top bar or `Ctrl/Cmd + K`, stay informed with native system notifications and top in-app alerts, download updates right inside the app, switch between **Obsidian Lime**, **Dark Mode**, **Nordic Calm**, and **Nordic Dark**, and export your data anytime as **JSON**, **CSV**, **Excel (`.xlsx`)**, **XML**, or **PDF**.
 - **Always up to date** — Get smooth automatic updates on Linux desktop and update alerts on Android, or use the web app right from your browser.
 
 ---

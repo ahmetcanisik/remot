@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
   Check,
   Copy,
   Download,
@@ -24,6 +25,7 @@ import {
 } from "../types";
 import { useApp } from "../store/AppContext";
 import { useAuth } from "../store/AuthContext";
+import { useNotifications } from "../store/NotificationContext";
 import { useUpdater } from "../store/UpdaterContext";
 import { evaluatePasswordStrength, getInitials } from "../lib/auth";
 import {
@@ -37,6 +39,7 @@ import {
 } from "../lib/analytics";
 import { openExternalUrl, RELEASES_URL } from "../lib/updater";
 import { AI_PROVIDERS, getProviderMeta, isAiConfigured } from "../lib/ai";
+import type { SettingsSectionId } from "../lib/globalSearch";
 
 const OTHER_MODEL = "__other__";
 
@@ -60,9 +63,33 @@ const AVATAR_COLOR_KEYS: AvatarColor[] = [
 interface SettingsPageProps {
   onOpenImport: (file?: File) => void;
   onOpenLegal?: (doc: "privacy" | "terms") => void;
+  focusSection?: SettingsSectionId | null;
+  onFocusSectionHandled?: () => void;
 }
 
-export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
+export function SettingsPage({
+  onOpenImport,
+  onOpenLegal,
+  focusSection,
+  onFocusSectionHandled,
+}: SettingsPageProps) {
+  const [highlightedSection, setHighlightedSection] = useState<SettingsSectionId | null>(null);
+
+  useEffect(() => {
+    if (!focusSection) return;
+    const el = document.getElementById(`settings-section-${focusSection}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedSection(focusSection);
+      const timer = window.setTimeout(() => setHighlightedSection(null), 1800);
+      onFocusSectionHandled?.();
+      return () => window.clearTimeout(timer);
+    }
+    onFocusSectionHandled?.();
+  }, [focusSection, onFocusSectionHandled]);
+
+  const sectionRing = (id: SettingsSectionId) =>
+    highlightedSection === id ? "ring-2 ring-[var(--t-primary)] transition-shadow" : "";
   const { state, fxRates, fxUpdatedAt, refreshFxRates, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
@@ -75,6 +102,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
     deleteAccount,
   } = useAuth();
   const updater = useUpdater();
+  const notifications = useNotifications();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
@@ -359,7 +387,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
 
       {/* Account */}
       {currentUser && (
-        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+        <div
+          id="settings-section-profile"
+          className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("profile")}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Account</h2>
@@ -456,7 +487,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       )}
 
       {/* Goals & Currency */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-goals"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("goals")}`}
+      >
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Goals & Currency</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <label className="flex flex-col gap-1.5">
@@ -534,7 +568,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
 
       {/* Security (Authenticated Only) */}
       {currentUser && (
-        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-3">
+        <div
+          id="settings-section-security"
+          className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-3 ${sectionRing("security")}`}
+        >
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-[var(--t-primary)]" />
             <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Security</h2>
@@ -774,9 +811,12 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       )}
 
       {/* Themes */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-theme"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("theme")}`}
+      >
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Themes</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {/* Obsidian Lime */}
           <button
             type="button"
@@ -837,6 +877,36 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
             )}
           </button>
 
+          {/* Nordic Dark */}
+          <button
+            type="button"
+            onClick={() => updateSettings({ theme: "nordic-dark" })}
+            className={`rounded-2xl border p-4 text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+              state.settings.theme === "nordic-dark"
+                ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)] ring-2 ring-[var(--t-primary)]/15"
+                : "border-[var(--t-border)] bg-[var(--t-surface-subtle)] hover:border-[var(--t-border-hover)]"
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex -space-x-1.5 shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#0E141B] border-2 border-[#263646]" />
+                <span className="h-6 w-6 rounded-full bg-[#4C8BFF] border-2 border-[var(--t-surface)]" />
+                <span className="h-6 w-6 rounded-full bg-[#34D399] border-2 border-[var(--t-surface)]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[var(--t-ink)]">Nordic Dark</div>
+                <div className="text-[11px] font-medium text-[var(--t-muted)]">
+                  Deep slate · Crisp blue
+                </div>
+              </div>
+            </div>
+            {state.settings.theme === "nordic-dark" && (
+              <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center shrink-0">
+                <Check className="h-3 w-3" />
+              </span>
+            )}
+          </button>
+
           {/* Dark Mode */}
           <button
             type="button"
@@ -870,7 +940,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       </div>
 
       {/* AI Model */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-ai"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("ai")}`}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--t-primary)]" />
@@ -980,8 +1053,84 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
         </div>
       </div>
 
+      {/* Notifications */}
+      <div
+        id="settings-section-notifications"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("notifications")}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-[var(--t-primary)]" />
+            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Notifications</h2>
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+              notifications.systemEnabled && notifications.permission === "granted"
+                ? "bg-[var(--t-success-bg)] text-[var(--t-success)]"
+                : "bg-[var(--t-passive-bg)] text-[var(--t-passive)]"
+            }`}
+          >
+            {notifications.permission === "unsupported"
+              ? "In-App Only"
+              : notifications.permission === "granted"
+              ? notifications.systemEnabled
+                ? "System Active"
+                : "Paused"
+              : notifications.permission === "denied"
+              ? "Blocked"
+              : "Permission Needed"}
+          </span>
+        </div>
+
+        <p className="text-xs font-medium text-[var(--t-muted)]">
+          Receive native OS notifications for updates, Pomodoro alerts, and reminders, plus
+          dismissible top banners when the app is open.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => notifications.setSystemEnabled(!notifications.systemEnabled)}
+            className={`rounded-full border px-4 py-2 text-xs font-bold cursor-pointer transition-colors ${
+              notifications.systemEnabled
+                ? "border-[var(--t-primary)] bg-[var(--t-accent-soft)] text-[var(--t-accent-soft-ink)]"
+                : "border-[var(--t-border)] bg-[var(--t-surface-subtle)] text-[var(--t-muted)]"
+            }`}
+          >
+            System Alerts: {notifications.systemEnabled ? "On" : "Off"}
+          </button>
+
+          {notifications.permission !== "granted" && notifications.permission !== "unsupported" && (
+            <button
+              type="button"
+              onClick={() => void notifications.enableSystemNotifications()}
+              className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-4 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+            >
+              Allow System Notifications
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              notifications.notify({
+                title: "Test Notification",
+                body: "Top in-app banner and OS notification delivery are working.",
+                tone: "info",
+              })
+            }
+            className="rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            Send Test Alert
+          </button>
+        </div>
+      </div>
+
       {/* App Version & Updates */}
-      <div className="rounded-[24px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-version"
+        className={`rounded-[24px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 flex flex-col gap-4 ${sectionRing("version")}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -999,10 +1148,17 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                 {updater.status === "up_to_date" && "You are on the latest version."}
                 {updater.status === "available" &&
                   updater.updateInfo &&
-                  `v${updater.updateInfo.version} is available.`}
+                  `v${updater.updateInfo.version} is available to download and install in-app.`}
                 {updater.status === "downloading" &&
-                  `Downloading update (${Math.round(updater.progress)}%)...`}
-                {updater.status === "ready" && "Restarting to apply update..."}
+                  (updater.statusMessage ?? `Downloading update (${Math.round(updater.progress)}%)...`)}
+                {updater.status === "permission_required" &&
+                  (updater.statusMessage ??
+                    "Allow 'Install unknown apps' for remot, then tap Install Update.")}
+                {updater.status === "ready" &&
+                  (updater.platform === "android"
+                    ? updater.statusMessage ??
+                      `v${updater.readyVersion ?? updater.updateInfo?.version ?? ""} downloaded. Confirm install to switch versions.`
+                    : `v${updater.readyVersion ?? updater.updateInfo?.version ?? ""} installed. Restart remot to switch to the new version.`)}
                 {updater.status === "error" && (updater.error ?? "Update check failed.")}
                 {updater.status === "idle" && "Auto-checks run from GitHub Releases."}
               </div>
@@ -1010,7 +1166,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
           </div>
 
           {updater.platform !== "web" && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => void updater.checkNow(false)}
                 disabled={updater.status === "checking" || updater.status === "downloading"}
@@ -1019,7 +1175,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${updater.status === "checking" ? "animate-spin" : ""}`}
                 />
-                Check Updates
+                {updater.status === "error" ? "Retry" : "Check Updates"}
               </button>
 
               {updater.status === "available" && (
@@ -1028,7 +1184,17 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                   className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  {updater.platform === "android" ? "Download APK" : "Update Now"}
+                  Download & Install
+                </button>
+              )}
+
+              {(updater.status === "ready" || updater.status === "permission_required") && (
+                <button
+                  onClick={() => void updater.restartNow()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {updater.platform === "android" ? "Install Update" : "Restart Now"}
                 </button>
               )}
 
@@ -1062,7 +1228,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       </div>
 
       {/* Data Management */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-data"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("data")}`}
+      >
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Data</h2>
         <div className="flex flex-wrap items-center gap-2.5">
           <select
@@ -1149,7 +1318,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
 
       {/* Delete Account */}
       {currentUser && (
-        <div className="rounded-[24px] bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-6 flex flex-col gap-3">
+        <div
+          id="settings-section-danger"
+          className={`rounded-[24px] bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-6 flex flex-col gap-3 ${sectionRing("danger")}`}
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[15px] font-bold text-[var(--t-danger)]">Delete Account</div>

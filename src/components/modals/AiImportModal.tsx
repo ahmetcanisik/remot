@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { ExtractedImportItem, WorkStatus } from "../../types";
 import { useApp } from "../../store/AppContext";
+import { dispatchAppNotification } from "../../store/NotificationContext";
 import { parseEarningsFile } from "../../lib/fileParser";
 import { extractEarningsWithAi, getEffectiveModel, isAiConfigured } from "../../lib/ai";
 import { formatCurrency } from "../../lib/analytics";
@@ -139,6 +140,11 @@ export function AiImportModal({
     }
     const result = importExtractedData(items);
     onImported?.(result);
+    dispatchAppNotification({
+      title: "AI Import Complete",
+      body: `Added ${result.addedEntries} ${result.addedEntries === 1 ? "entry" : "entries"} and ${result.addedProjects} ${result.addedProjects === 1 ? "project" : "projects"}.`,
+      tone: "success",
+    });
     onClose();
   };
 
@@ -153,6 +159,11 @@ export function AiImportModal({
   const handleApplyResolutions = () => {
     const result = importExtractedData(items, resolutions);
     onImported?.(result);
+    dispatchAppNotification({
+      title: "AI Import Applied",
+      body: `Added ${result.addedEntries}, updated ${result.updatedEntries}, skipped ${result.skippedEntries}.`,
+      tone: "success",
+    });
     onClose();
   };
 

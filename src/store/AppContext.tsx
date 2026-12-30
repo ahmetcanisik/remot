@@ -30,7 +30,9 @@ import {
 import type { ImportResolutionMap } from "../lib/importDuplicates";
 import { mergeWorkspaceStates } from "../lib/workspaceSync";
 import { fetchLiveFxRates, isFxCacheStale, loadCachedFxRates } from "../lib/fx";
+import { dispatchAppNotification } from "./NotificationContext";
 import { processDueRecurringRules } from "../lib/recurring";
+import { applyDocumentTheme, isValidTheme } from "../lib/theme";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
 import { api, WorkspaceConflictError, type WorkspacePayload } from "../lib/api";
 import {
@@ -655,10 +657,7 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
         typeof rawSettings.taxRatePercent === "number"
           ? Math.min(60, Math.max(0, rawSettings.taxRatePercent))
           : 0,
-      theme:
-        rawSettings.theme === "nordic" || rawSettings.theme === "dark"
-          ? rawSettings.theme
-          : "obsidian",
+      theme: isValidTheme(rawSettings.theme) ? rawSettings.theme : "obsidian",
       ai: {
         ...DEFAULT_AI_SETTINGS,
         ...(rawSettings.ai ?? {}),
@@ -1167,19 +1166,9 @@ export function AppProvider({
   }, [state, cloudSyncEnabled, persistMeta, pushToCloud]);
 
   useEffect(() => {
-    const theme =
-      state.settings.theme === "nordic" || state.settings.theme === "dark"
-        ? state.settings.theme
-        : "obsidian";
-    document.documentElement.dataset.theme = theme;
+    const theme = isValidTheme(state.settings.theme) ? state.settings.theme : "obsidian";
+    applyDocumentTheme(theme);
     saveLastTheme(theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute(
-        "content",
-        theme === "nordic" ? "#F6F8FA" : theme === "dark" ? "#0E0E11" : "#18181B"
-      );
-    }
   }, [state.settings.theme]);
 
   useEffect(() => {
@@ -1209,6 +1198,14 @@ export function AppProvider({
           newEntries: result.newEntries,
           newTodos: result.newTodos,
         },
+      });
+      dispatchAppNotification({
+        title: "Recurring Items Generated",
+        body: `Created ${result.generatedCount} scheduled ${
+          result.generatedCount === 1 ? "item" : "items"
+        }.`,
+        tone: "info",
+        dedupeKey: `recurring-${todayIso}`,
       });
     }
   }, [state.recurringRules, state.projects, cloudSyncEnabled]);

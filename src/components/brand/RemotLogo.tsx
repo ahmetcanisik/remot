@@ -8,10 +8,17 @@ interface RemotLogoProps {
 
 export function RemotLogo({ theme, size = 30, animated = false }: RemotLogoProps) {
   const isNordic = theme === "nordic";
+  const isNordicDark = theme === "nordic-dark";
   const isDark = theme === "dark";
-  const bg = isNordic ? "#16212C" : isDark ? "#202026" : "#242429";
-  const stroke = isNordic ? "#16212C" : isDark ? "rgba(255,255,255,0.14)" : "rgba(255,255,255,0.12)";
-  const accent = isNordic ? "#2F6FED" : "#D4F35E";
+  const bg = isNordic ? "#16212C" : isNordicDark ? "#18222D" : isDark ? "#202026" : "#242429";
+  const stroke = isNordic
+    ? "#16212C"
+    : isNordicDark
+    ? "#2A3D52"
+    : isDark
+    ? "rgba(255,255,255,0.14)"
+    : "rgba(255,255,255,0.12)";
+  const accent = isNordic ? "#2F6FED" : isNordicDark ? "#4C8BFF" : "#D4F35E";
 
   return (
     <svg

@@ -22,19 +22,30 @@ import {
   Settings,
   Square,
   Wallet,
+  X,
 } from "lucide-react";
 import type { ActiveTimer, NavTab } from "../../types";
 import { getTimerElapsedMs, useApp } from "../../store/AppContext";
 import { useAuth } from "../../store/AuthContext";
+import { useNotifications } from "../../store/NotificationContext";
 import { getInitials, getSeenBadgesStorageKey } from "../../lib/auth";
+import {
+  searchWorkspace,
+  type GlobalSearchAction,
+  type GlobalSearchItem,
+} from "../../lib/globalSearch";
 import { AVATAR_COLORS } from "../../types";
 import { RemotLogo } from "../brand/RemotLogo";
+import { GlobalSearchDropdown } from "../ui/GlobalSearchDropdown";
 
 export interface UpdateBannerProps {
   availableVersion?: string | null;
+  readyVersion?: string | null;
+  platform?: string;
   progress?: number | null;
   status?: string;
   onInstall?: () => void;
+  onRestart?: () => void;
   onCheck?: () => void;
 }
 
@@ -43,6 +54,7 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onExecuteSearchAction?: (action: GlobalSearchAction) => void;
   onOpenCommandPalette?: () => void;
   children: React.ReactNode;
   update?: UpdateBannerProps;
@@ -109,12 +121,25 @@ const SidebarTimerSection = memo(function SidebarTimerSection({
       <div className="flex justify-center pt-2 shrink-0">
         {update?.availableVersion ? (
           <button
-            onClick={update.onInstall}
+            onClick={
+              update.status === "ready" || update.status === "permission_required"
+                ? (update.onRestart ?? update.onInstall)
+                : update.onInstall
+            }
             disabled={update.status === "downloading"}
-            title={`Update v${update.availableVersion} available`}
-            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-60"
+            title={
+              update.status === "ready"
+                ? `Restart to apply v${update.readyVersion ?? update.availableVersion}`
+                : update.status === "permission_required"
+                ? `Install update v${update.availableVersion}`
+                : `Update v${update.availableVersion} available`
+            }
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-60 relative"
           >
             <RefreshCw className={`h-4 w-4 ${update.status === "downloading" ? "animate-spin" : ""}`} />
+            {update.status === "ready" && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)]" />
+            )}
           </button>
         ) : timer ? (
           <button
@@ -146,23 +171,55 @@ const SidebarTimerSection = memo(function SidebarTimerSection({
         <>
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wide opacity-70">
-              Update Ready
+              {update.status === "ready"
+                ? "Restart Required"
+                : update.status === "permission_required"
+                ? "Permission Needed"
+                : update.status === "downloading"
+                ? "Updating"
+                : "Update Available"}
             </div>
             <div className="text-[17px] font-extrabold tracking-tight mt-0.5 tabular-nums">
-              v{update.availableVersion}
+              v{update.readyVersion ?? update.availableVersion}
             </div>
             <div className="text-[11px] font-medium opacity-80 mt-0.5">
               {update.status === "downloading"
                 ? `Downloading ${Math.round(update.progress ?? 0)}%...`
-                : "New release available."}
+                : update.status === "ready"
+                ? update.platform === "android"
+                  ? "Ready to install."
+                  : "Installed. Restart to apply."
+                : update.status === "permission_required"
+                ? "Allow installs, then tap below."
+                : "New release ready."}
             </div>
+            {update.status === "downloading" && (
+              <div className="mt-2 h-1.5 w-full rounded-full bg-black/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[var(--t-sidecard-btn-bg)] transition-all duration-200"
+                  style={{ width: `${Math.max(4, Math.round(update.progress ?? 0))}%` }}
+                />
+              </div>
+            )}
           </div>
           <button
-            onClick={update.onInstall}
+            onClick={
+              update.status === "ready" || update.status === "permission_required"
+                ? (update.onRestart ?? update.onInstall)
+                : update.onInstall
+            }
             disabled={update.status === "downloading"}
             className="w-full rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 disabled:opacity-60 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
           >
-            {update.status === "downloading" ? "Updating..." : "Update Now"}
+            {update.status === "downloading"
+              ? "Downloading..."
+              : update.status === "ready"
+              ? update.platform === "android"
+                ? "Install Update"
+                : "Restart Now"
+              : update.status === "permission_required"
+              ? "Install Update"
+              : "Download & Install"}
           </button>
         </>
       ) : timer ? (
@@ -244,19 +301,80 @@ export function AppShell({
   onSelectTab,
   searchQuery,
   onSearchChange,
+  onExecuteSearchAction,
   onOpenCommandPalette,
   children,
   update,
 }: AppShellProps) {
   const { state, syncStatus, stopAndSaveTimer } = useApp();
   const { currentUser, lockWorkspace, signOut } = useAuth();
+  const {
+    notifications,
+    unreadCount,
+    systemEnabled,
+    permission: notifPermission,
+    markAllRead,
+    clearNotifications,
+    enableSystemNotifications,
+  } = useNotifications();
   const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? "default");
   const [bellOpen, setBellOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
   const [seenBadges, setSeenBadges] = useState<SeenBadgeMap>(() => loadSeenBadges(seenBadgesKey));
+
+  const searchResults = useMemo(
+    () => searchWorkspace(state, searchQuery),
+    [state, searchQuery]
+  );
+
+  useEffect(() => {
+    setSearchActiveIndex(0);
+  }, [searchQuery]);
+
+  const handleSelectSearchItem = (item: GlobalSearchItem) => {
+    setSearchFocused(false);
+    setMobileSearchOpen(false);
+    if (onExecuteSearchAction) {
+      onExecuteSearchAction(item.action);
+    } else if (item.action.type === "tab") {
+      handleSelectTab(item.action.tab);
+      onSearchChange(item.action.filterQuery ?? "");
+    } else if (item.action.type === "settings") {
+      handleSelectTab("settings");
+      onSearchChange("");
+    }
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!searchQuery.trim()) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setSearchFocused(false);
+      setMobileSearchOpen(false);
+      onSearchChange("");
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (searchResults.length > 0) {
+        setSearchActiveIndex((prev) => (prev + 1) % searchResults.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (searchResults.length > 0) {
+        setSearchActiveIndex((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+      }
+    } else if (e.key === "Enter") {
+      const target = searchResults[searchActiveIndex];
+      if (target) {
+        e.preventDefault();
+        handleSelectSearchItem(target);
+      }
+    }
+  };
 
   useEffect(() => {
     setSeenBadges(loadSeenBadges(seenBadgesKey));
@@ -275,7 +393,8 @@ export function AppShell({
   const pendingPayoutsCount = state.entries.filter(
     (e) => e.status === "pending_payout" || e.status === "review"
   ).length;
-  const bellRawCount = pendingPayoutsCount + (update?.availableVersion ? 1 : 0);
+  const bellRawCount =
+    pendingPayoutsCount + (update?.availableVersion ? 1 : 0) + unreadCount;
 
   const rawCounts = useMemo<Record<BadgeTab, number>>(
     () => ({
@@ -329,6 +448,7 @@ export function AppShell({
     const opening = !bellOpen;
     setBellOpen(opening);
     if (opening) {
+      markAllRead();
       setSeenBadges((prev) => {
         const next: SeenBadgeMap = { ...prev, notifications: bellRawCount };
         try {
@@ -424,8 +544,11 @@ export function AppShell({
       : "bg-transparent";
 
   const timerProject = state.projects.find((p) => p.id === state.timer?.projectId);
-  const bellCount = bellOpen ? 0 : Math.max(0, bellRawCount - (seenBadges.notifications ?? 0));
-  const isNordic = state.settings.theme === "nordic";
+  const bellCount = bellOpen
+    ? 0
+    : Math.max(unreadCount, bellRawCount - (seenBadges.notifications ?? 0));
+  const isNordic =
+    state.settings.theme === "nordic" || state.settings.theme === "nordic-dark";
 
   const renderAccountPopover = (alignClass: string) => (
     <>
@@ -596,7 +719,7 @@ export function AppShell({
 
       {/* Mobile Header */}
       <header
-        className={`md:hidden pt-safe bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30 ${
+        className={`md:hidden pt-safe-header pb-3 bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-4 flex items-center justify-between gap-3 sticky top-0 z-30 ${
           isNordic ? "border-b border-[var(--t-shell-border)]" : ""
         }`}
       >
@@ -644,18 +767,50 @@ export function AppShell({
       </header>
 
       {mobileSearchOpen && (
-        <div className="md:hidden bg-[var(--t-shell)] px-4 pb-3">
+        <div className="md:hidden bg-[var(--t-shell)] px-4 pb-3 border-b border-[var(--t-shell-border)] relative z-30">
           <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2">
-            <Search className="h-4 w-4 text-[var(--t-muted)]" />
+            <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search..."
+              onKeyDown={handleSearchKeyDown}
+              onFocus={() => setSearchFocused(true)}
+              placeholder="Search notes, tasks, settings..."
               autoFocus
               className="w-full text-sm text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange("")}
+                aria-label="Clear search"
+                className="h-6 w-6 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSearchOpen(false);
+                setSearchFocused(false);
+              }}
+              className="text-[11px] font-semibold text-[var(--t-muted)] shrink-0"
+            >
+              Done
+            </button>
           </div>
+          {searchQuery.trim().length > 0 && (
+            <GlobalSearchDropdown
+              query={searchQuery}
+              results={searchResults}
+              activeIndex={searchActiveIndex}
+              onHoverIndex={setSearchActiveIndex}
+              onSelect={handleSelectSearchItem}
+              isMobile
+            />
+          )}
         </div>
       )}
 
@@ -711,20 +866,46 @@ export function AppShell({
                 <span className="font-mono">⌘K</span>
               </button>
             )}
-            <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  onSearchChange(e.target.value);
-                  if (activeTab === "overview" && e.target.value.trim()) {
-                    handleSelectTab("tasks");
-                  }
-                }}
-                placeholder="Search..."
-                className="w-full text-[13px] font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
-              />
+            <div className="relative">
+              <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] focus-within:border-[var(--t-primary)] px-4 py-2 w-[230px] lg:w-[290px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors">
+                <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    onSearchChange(e.target.value);
+                    setSearchFocused(true);
+                  }}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Search notes, tasks, settings..."
+                  aria-label="Global search"
+                  className="w-full text-[13px] font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      onSearchChange("");
+                    }}
+                    aria-label="Clear search"
+                    className="h-5 w-5 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer shrink-0"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              {searchFocused && searchQuery.trim().length > 0 && (
+                <GlobalSearchDropdown
+                  query={searchQuery}
+                  results={searchResults}
+                  activeIndex={searchActiveIndex}
+                  onHoverIndex={setSearchActiveIndex}
+                  onSelect={handleSelectSearchItem}
+                />
+              )}
             </div>
 
             <div className="relative">
@@ -740,47 +921,6 @@ export function AppShell({
                   </span>
                 )}
               </button>
-
-              {bellOpen && (
-                <>
-                  <div className="fixed inset-0 z-30" onClick={() => setBellOpen(false)} />
-                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-[var(--t-surface)] p-4 shadow-xl border border-[var(--t-border)] flex flex-col gap-3 animate-popover-in">
-                    <div className="text-xs font-bold uppercase tracking-wide text-[var(--t-muted)]">
-                      Alerts
-                    </div>
-                    {update?.availableVersion && (
-                      <div className="rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] p-3 text-[var(--t-sidecard-ink)]">
-                        <div className="text-xs font-bold">
-                          remot v{update.availableVersion} available
-                        </div>
-                        <button
-                          onClick={() => {
-                            setBellOpen(false);
-                            update.onInstall?.();
-                          }}
-                          className="mt-2 rounded-full bg-[var(--t-sidecard-btn-bg)] px-3 py-1 text-[11px] font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                        >
-                          Update Now
-                        </button>
-                      </div>
-                    )}
-                    <button
-                      onClick={() => {
-                        setBellOpen(false);
-                        handleSelectTab("payouts");
-                      }}
-                      className="rounded-2xl bg-[var(--t-surface-subtle)] hover:bg-[var(--t-surface-hover)] p-3 text-left cursor-pointer"
-                    >
-                      <div className="text-xs font-bold text-[var(--t-ink)]">
-                        {pendingPayoutsCount} pending payout{pendingPayoutsCount === 1 ? "" : "s"}
-                      </div>
-                      <div className="text-[11px] text-[var(--t-muted)] mt-0.5">
-                        Open Payouts ledger
-                      </div>
-                    </button>
-                  </div>
-                </>
-              )}
             </div>
           </div>
         </div>
@@ -835,13 +975,17 @@ export function AppShell({
       {/* Mobile More Drawer */}
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50 animate-backdrop-in"
+          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-[1px] animate-backdrop-in"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)] animate-drawer-up"
+            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-5 pt-3 pb-safe-drawer flex flex-col gap-2 border-t border-[var(--t-shell-border)] shadow-2xl animate-drawer-up"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-[var(--t-shell-muted)]/40" />
+            <div className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--t-shell-muted)]">
+              More
+            </div>
             {(
               [
                 { id: "projects", label: "Projects", icon: <Layers className="h-4 w-4" /> },
@@ -852,23 +996,184 @@ export function AppShell({
                 { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
                 { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
               ] as const
-            ).map((item) => (
+            ).map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    handleSelectTab(item.id);
+                    setMoreOpen(false);
+                  }}
+                  className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold transition-colors ${
+                    active
+                      ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)] border-transparent"
+                      : "bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)] border-[var(--t-shell-border)]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {active && (
+                    <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      {/* Shared Responsive Notification Panel (Desktop Popover + Mobile Sheet) */}
+      {bellOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end md:items-start md:justify-end bg-black/50 md:bg-transparent animate-backdrop-in"
+          onClick={() => setBellOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full md:w-[340px] md:mt-[72px] md:mr-8 rounded-t-[28px] md:rounded-[22px] bg-[var(--t-surface)] border border-[var(--t-border)] shadow-2xl p-4 pb-safe-drawer md:pb-4 flex flex-col gap-3 max-h-[82vh] md:max-h-[480px] animate-drawer-up md:animate-popover-in text-[var(--t-ink)]"
+          >
+            <div className="mx-auto md:hidden h-1 w-10 rounded-full bg-[var(--t-muted)]/35 -mt-1 mb-0.5" />
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4 text-[var(--t-primary)]" />
+                <span className="text-xs font-bold uppercase tracking-wide text-[var(--t-ink)]">
+                  Notifications
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearNotifications}
+                    className="text-[11px] font-semibold text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setBellOpen(false)}
+                  aria-label="Close notifications"
+                  className="h-7 w-7 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-y-auto smooth-scroll flex flex-col gap-2.5 pr-0.5">
+              {update?.availableVersion && (
+                <div className="rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] p-3 text-[var(--t-sidecard-ink)]">
+                  <div className="text-xs font-bold">
+                    {update.status === "ready"
+                      ? update.platform === "android"
+                        ? `v${update.readyVersion ?? update.availableVersion} downloaded — ready to install`
+                        : `v${update.readyVersion ?? update.availableVersion} installed — restart to apply`
+                      : update.status === "permission_required"
+                      ? `v${update.availableVersion} downloaded — permission needed`
+                      : update.status === "downloading"
+                      ? `Downloading v${update.availableVersion} (${Math.round(update.progress ?? 0)}%)`
+                      : `remot v${update.availableVersion} available`}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={update.status === "downloading"}
+                    onClick={() => {
+                      setBellOpen(false);
+                      if (update.status === "ready" || update.status === "permission_required") {
+                        (update.onRestart ?? update.onInstall)?.();
+                      } else {
+                        update.onInstall?.();
+                      }
+                    }}
+                    className="mt-2 rounded-full bg-[var(--t-sidecard-btn-bg)] disabled:opacity-60 px-3.5 py-1.5 text-[11px] font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+                  >
+                    {update.status === "ready"
+                      ? update.platform === "android"
+                        ? "Install Update"
+                        : "Restart Now"
+                      : update.status === "permission_required"
+                      ? "Install Update"
+                      : update.status === "downloading"
+                      ? "Downloading..."
+                      : "Download & Install"}
+                  </button>
+                </div>
+              )}
+
+              {pendingPayoutsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBellOpen(false);
+                    handleSelectTab("payouts");
+                  }}
+                  className="rounded-2xl bg-[var(--t-surface-subtle)] hover:bg-[var(--t-surface-hover)] border border-[var(--t-border)] p-3 text-left cursor-pointer"
+                >
+                  <div className="text-xs font-bold text-[var(--t-ink)] tabular-nums">
+                    {pendingPayoutsCount} pending payout{pendingPayoutsCount === 1 ? "" : "s"}
+                  </div>
+                  <div className="text-[11px] text-[var(--t-muted)] mt-0.5">
+                    Open Payouts ledger
+                  </div>
+                </button>
+              )}
+
+              {notifications.length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  {notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className="rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-divider)] p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-xs font-bold text-[var(--t-ink)]">{n.title}</div>
+                        <span className="text-[10px] font-medium text-[var(--t-muted)] tabular-nums shrink-0">
+                          {new Date(n.createdAt).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--t-muted)] mt-0.5 leading-snug">
+                        {n.body}
+                      </div>
+                      {n.actionLabel && n.onAction && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setBellOpen(false);
+                            n.onAction?.();
+                          }}
+                          className="mt-2 rounded-full bg-[var(--t-primary)] px-3 py-1 text-[10.5px] font-bold text-[var(--t-primary-ink)] cursor-pointer"
+                        >
+                          {n.actionLabel}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                !update?.availableVersion &&
+                pendingPayoutsCount === 0 && (
+                  <div className="py-8 text-center text-xs font-medium text-[var(--t-muted)]">
+                    All caught up — no new alerts.
+                  </div>
+                )
+              )}
+            </div>
+
+            {notifPermission !== "granted" && notifPermission !== "unsupported" && systemEnabled && (
               <button
-                key={item.id}
-                onClick={() => {
-                  handleSelectTab(item.id);
-                  setMoreOpen(false);
-                }}
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${
-                  activeTab === item.id
-                    ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
-                    : "bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)]"
-                }`}
+                type="button"
+                onClick={() => void enableSystemNotifications()}
+                className="w-full rounded-full bg-[var(--t-surface-subtle)] hover:bg-[var(--t-surface-hover)] border border-[var(--t-border)] py-2 text-[11px] font-bold text-[var(--t-ink)] cursor-pointer"
               >
-                {item.icon}
-                {item.label}
+                Enable OS System Notifications
               </button>
-            ))}
+            )}
           </div>
         </div>
       )}

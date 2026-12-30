@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Pause, Play, RotateCcw, Square, Trash2, Volume2, VolumeX } from "lucide-react";
 import { PROJECT_COLORS, type ActiveTimer, type CurrencyCode } from "../types";
 import { getTimerElapsedMs, useApp } from "../store/AppContext";
+import { useNotifications } from "../store/NotificationContext";
 import { CURRENCY_SYMBOLS, formatCurrency, formatStopwatch } from "../lib/analytics";
 import { ThemedSelect } from "../components/ui/ThemedSelect";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
@@ -104,6 +105,7 @@ export function TimerPage() {
     stopAndSaveTimer,
     discardTimer,
   } = useApp();
+  const { notify } = useNotifications();
 
   const [mode, setMode] = useState<"stopwatch" | "pomodoro">("stopwatch");
   const [draftProjectId, setDraftProjectId] = useState(() => state.projects[0]?.id ?? "");
@@ -125,6 +127,7 @@ export function TimerPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   const isNordic = state.settings.theme === "nordic";
+  const isNordicDark = state.settings.theme === "nordic-dark";
 
   const getPhaseDurationMs = (phase: PomodoroPhase, focusMins: 25 | 50) => {
     if (phase === "focus") return focusMins * 60_000;
@@ -145,6 +148,13 @@ export function TimerPage() {
       const gap = now - lastActivityRef.current;
       if (gap >= IDLE_THRESHOLD_MS) {
         setIdleAlertMs(gap);
+        const mins = Math.round(gap / 60_000);
+        notify({
+          title: "Idle Time Detected",
+          body: `Your timer ran while inactive for ~${mins} min. Open Timer to trim or keep it.`,
+          tone: "warning",
+          dedupeKey: "timer-idle",
+        });
       }
       lastActivityRef.current = now;
     };
@@ -174,6 +184,19 @@ export function TimerPage() {
         if (soundEnabled) playChime();
         if (pomoPhase === "focus") {
           setPomoRounds((r) => r + 1);
+          notify({
+            title: "Focus Session Complete",
+            body: "Great work! Time for a short break.",
+            tone: "success",
+            dedupeKey: "pomo-done",
+          });
+        } else {
+          notify({
+            title: "Break Finished",
+            body: "Ready to start your next focus round?",
+            tone: "info",
+            dedupeKey: "pomo-break-done",
+          });
         }
       }
     }, 250);
@@ -404,8 +427,12 @@ export function TimerPage() {
                     onClick={pauseTimer}
                     className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
                     style={{
-                      backgroundColor: isNordic ? "#EEF3FE" : "#B8B3F7",
-                      color: isNordic ? "#2F6FED" : "#18181B",
+                      backgroundColor: isNordic
+                        ? "#EEF3FE"
+                        : isNordicDark
+                        ? "rgba(76, 139, 255, 0.22)"
+                        : "#B8B3F7",
+                      color: isNordic ? "#2F6FED" : isNordicDark ? "#9FC3FF" : "#18181B",
                     }}
                   >
                     <Pause className="h-4 w-4 fill-current" />
@@ -425,8 +452,8 @@ export function TimerPage() {
                   onClick={stopAndSaveTimer}
                   className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
                   style={{
-                    backgroundColor: isNordic ? "#16212C" : "#FFFFFF",
-                    color: isNordic ? "#FFFFFF" : "#18181B",
+                    backgroundColor: isNordic ? "#16212C" : isNordicDark ? "#EEF4FA" : "#FFFFFF",
+                    color: isNordic ? "#FFFFFF" : isNordicDark ? "#0E141B" : "#18181B",
                   }}
                 >
                   <Square className="h-4 w-4 fill-current" />
@@ -566,7 +593,13 @@ export function TimerPage() {
               disabled={!draftProjectId}
               onClick={handleLogPomodoro}
               className="inline-flex items-center gap-2 rounded-full bg-white text-[#18181B] disabled:opacity-40 px-5 py-3 text-sm font-bold cursor-pointer"
-              style={isNordic ? { backgroundColor: "#16212C", color: "#FFFFFF" } : undefined}
+              style={
+                isNordic
+                  ? { backgroundColor: "#16212C", color: "#FFFFFF" }
+                  : isNordicDark
+                  ? { backgroundColor: "#EEF4FA", color: "#0E141B" }
+                  : undefined
+              }
             >
               <Square className="h-3.5 w-3.5 fill-current" />
               Log Focus Session

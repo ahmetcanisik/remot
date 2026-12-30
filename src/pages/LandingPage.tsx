@@ -16,6 +16,7 @@ import {
 import type { AppTheme } from "../types";
 import type { LegalDoc } from "./LegalPage";
 import { loadLastTheme, saveLastTheme } from "../lib/auth";
+import { applyDocumentTheme } from "../lib/theme";
 import { RemotLogo } from "../components/brand/RemotLogo";
 
 interface LandingPageProps {
@@ -46,6 +47,7 @@ const THEME_OPTIONS: Array<{ id: AppTheme; label: string; dot: string; sub: stri
   { id: "obsidian", label: "Obsidian Lime", dot: "#D4F35E", sub: "Dark shell, light canvas" },
   { id: "dark", label: "Dark Mode", dot: "#B8B3F7", sub: "Low-glare night studio" },
   { id: "nordic", label: "Nordic Calm", dot: "#2F6FED", sub: "Airy minimal daylight" },
+  { id: "nordic-dark", label: "Nordic Dark", dot: "#4C8BFF", sub: "Deep fjord slate" },
 ];
 
 export function LandingPage({
@@ -59,25 +61,19 @@ export function LandingPage({
   const applyTheme = (next: AppTheme) => {
     setTheme(next);
     saveLastTheme(next);
-    document.documentElement.dataset.theme = next;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute(
-        "content",
-        next === "nordic" ? "#F6F8FA" : next === "dark" ? "#0E0E11" : "#18181B"
-      );
-    }
+    applyDocumentTheme(next);
   };
 
   const isNordic = theme === "nordic";
+  const isNordicDark = theme === "nordic-dark";
   const isDark = theme === "dark";
-  const barPrimary = isNordic ? "#2F6FED" : "#D4F35E";
-  const barSecondary = isNordic ? "#2E7D61" : "#B8B3F7";
-  const bubble1 = isNordic ? "#2F6FED" : "#B8B3F7";
-  const bubble2 = isNordic ? "#16212C" : isDark ? "#32323D" : "#222226";
-  const bubble3 = isNordic ? "#2E7D61" : "#D4F35E";
-  const bubble1Ink = isNordic ? "#FFFFFF" : "#16161A";
-  const bubble3Ink = isNordic ? "#FFFFFF" : "#16161A";
+  const barPrimary = isNordic ? "#2F6FED" : isNordicDark ? "#4C8BFF" : "#D4F35E";
+  const barSecondary = isNordic ? "#2E7D61" : isNordicDark ? "#34D399" : "#B8B3F7";
+  const bubble1 = isNordic ? "#2F6FED" : isNordicDark ? "#4C8BFF" : "#B8B3F7";
+  const bubble2 = isNordic ? "#16212C" : isNordicDark ? "#2B3F54" : isDark ? "#32323D" : "#222226";
+  const bubble3 = isNordic ? "#2E7D61" : isNordicDark ? "#34D399" : "#D4F35E";
+  const bubble1Ink = isNordic || isNordicDark ? "#FFFFFF" : "#16161A";
+  const bubble3Ink = isNordic ? "#FFFFFF" : isNordicDark ? "#0B1612" : "#16161A";
 
   return (
     <div className="min-h-screen bg-[var(--t-canvas)] text-[var(--t-ink)] smooth-scroll">
@@ -306,7 +302,15 @@ export function LandingPage({
                             width="20"
                             height={pt.e}
                             rx="10"
-                            fill={pt.active ? barPrimary : isNordic ? "#E6ECF5" : "#2D2D34"}
+                            fill={
+                              pt.active
+                                ? barPrimary
+                                : isNordic
+                                ? "#E6ECF5"
+                                : isNordicDark
+                                ? "#223244"
+                                : "#2D2D34"
+                            }
                             className="chart-bar-rise"
                             style={{ animationDelay: `${idx * 65}ms` }}
                           />
@@ -316,7 +320,15 @@ export function LandingPage({
                             width="20"
                             height={pt.h}
                             rx="10"
-                            fill={pt.active ? barSecondary : isNordic ? "#F0F4F8" : "#26262C"}
+                            fill={
+                              pt.active
+                                ? barSecondary
+                                : isNordic
+                                ? "#F0F4F8"
+                                : isNordicDark
+                                ? "#1B2938"
+                                : "#26262C"
+                            }
                             className="chart-bar-rise"
                             style={{ animationDelay: `${idx * 65 + 40}ms` }}
                           />

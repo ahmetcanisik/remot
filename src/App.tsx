@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { AuthProvider, useAuth } from "./store/AuthContext";
+import { NotificationProvider } from "./store/NotificationContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
 import {
   getWorkspaceStorageKey,
@@ -9,7 +10,9 @@ import {
   saveChatSessions,
 } from "./lib/auth";
 import { isTauri, openExternalUrl } from "./lib/updater";
+import { applyDocumentTheme } from "./lib/theme";
 import { isAiConfigured, sendAiChat } from "./lib/ai";
+import type { GlobalSearchAction, SettingsSectionId } from "./lib/globalSearch";
 import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -20,6 +23,7 @@ import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
 import { CommandPalette } from "./components/ui/CommandPalette";
+import { TopAlertBanner } from "./components/ui/TopAlertBanner";
 
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -76,9 +80,12 @@ function RemotApp({
   accountId: string;
   onOpenLegal: (doc: LegalDoc) => void;
 }) {
-  const { state, upsertChatSession, renameChatSession, deleteChatSession } = useApp();
+  const { state, upsertChatSession, renameChatSession, deleteChatSession, updateSettings } =
+    useApp();
+  const { lockWorkspace } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
+  const [settingsFocusSection, setSettingsFocusSection] = useState<SettingsSectionId | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -211,6 +218,61 @@ function RemotApp({
     }
   };
 
+  const handleExecuteSearchAction = (action: GlobalSearchAction) => {
+    if (action.type === "tab") {
+      setActiveTab(action.tab);
+      setSearchQuery(action.filterQuery ?? "");
+      return;
+    }
+    if (action.type === "settings") {
+      setSettingsFocusSection(action.sectionId);
+      setActiveTab("settings");
+      setSearchQuery("");
+      return;
+    }
+    if (action.type === "chat") {
+      setActiveChatId(action.sessionId);
+      setChatError(null);
+      setActiveTab("chat");
+      setSearchQuery("");
+      return;
+    }
+    setSearchQuery("");
+    switch (action.featureId) {
+      case "quick_log":
+        setEditingEntry(null);
+        setLogModalOpen(true);
+        break;
+      case "ai_import":
+        openImport();
+        break;
+      case "start_timer":
+      case "pomodoro":
+        setActiveTab("timer");
+        break;
+      case "lock":
+        lockWorkspace();
+        break;
+      case "check_updates":
+        setSettingsFocusSection("version");
+        setActiveTab("settings");
+        void updater.checkNow(false);
+        break;
+      case "theme_obsidian":
+        updateSettings({ theme: "obsidian" });
+        break;
+      case "theme_nordic":
+        updateSettings({ theme: "nordic" });
+        break;
+      case "theme_nordic_dark":
+        updateSettings({ theme: "nordic-dark" });
+        break;
+      case "theme_dark":
+        updateSettings({ theme: "dark" });
+        break;
+    }
+  };
+
   return (
     <>
       <AppShell
@@ -218,16 +280,23 @@ function RemotApp({
         onSelectTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onExecuteSearchAction={handleExecuteSearchAction}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         update={{
           availableVersion:
             updater.platform !== "web" &&
-            (updater.status === "available" || updater.status === "downloading")
-              ? updater.updateInfo?.version
+            (updater.status === "available" ||
+              updater.status === "downloading" ||
+              updater.status === "ready" ||
+              updater.status === "permission_required")
+              ? (updater.readyVersion ?? updater.updateInfo?.version ?? null)
               : null,
+          readyVersion: updater.readyVersion,
+          platform: updater.platform,
           progress: updater.progress,
           status: updater.status,
           onInstall: () => void updater.installNow(),
+          onRestart: () => void updater.restartNow(),
           onCheck: () => void updater.checkNow(false),
         }}
       >
@@ -291,7 +360,12 @@ function RemotApp({
             {activeTab === "timer" && <TimerPage />}
             {activeTab === "analytics" && <AnalyticsPage />}
             {activeTab === "settings" && (
-              <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+              <SettingsPage
+                onOpenImport={openImport}
+                onOpenLegal={onOpenLegal}
+                focusSection={settingsFocusSection}
+                onFocusSectionHandled={() => setSettingsFocusSection(null)}
+              />
             )}
           </Suspense>
         )}
@@ -379,15 +453,7 @@ function AppGate() {
   }, []);
 
   useEffect(() => {
-    const theme = loadLastTheme();
-    document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute(
-        "content",
-        theme === "nordic" ? "#F6F8FA" : theme === "dark" ? "#0E0E11" : "#18181B"
-      );
-    }
+    applyDocumentTheme(loadLastTheme());
   }, []);
 
   // Web route synchronization & auth guards
@@ -536,9 +602,12 @@ function AppGate() {
 export default function App() {
   return (
     <AuthProvider>
-      <UpdaterProvider>
-        <AppGate />
-      </UpdaterProvider>
+      <NotificationProvider>
+        <UpdaterProvider>
+          <TopAlertBanner />
+          <AppGate />
+        </UpdaterProvider>
+      </NotificationProvider>
     </AuthProvider>
   );
 }
