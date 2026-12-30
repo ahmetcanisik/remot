@@ -261,6 +261,40 @@
   contain: layout style;
 }
 
+.md-prose > :first-child {
+  margin-top: 0;
+}
+.md-prose > :last-child {
+  margin-bottom: 0;
+}
+.md-inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.87em;
+  padding: 0.12rem 0.38rem;
+  border-radius: 0.375rem;
+  background-color: var(--t-surface-hover);
+  border: 1px solid var(--t-border);
+  color: var(--t-ink);
+}
+.md-link {
+  color: var(--t-accent-soft-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+:root[data-theme="obsidian"] .md-link {
+  color: #4f46e5;
+}
+:root[data-theme="nordic"] .md-link {
+  color: #2f6fed;
+}
+:root[data-theme="dark"] .md-link {
+  color: #d4f35e;
+}
+.md-link:hover {
+  opacity: 0.82;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

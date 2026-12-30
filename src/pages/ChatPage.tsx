@@ -15,6 +15,7 @@ import {
 import type { AiProviderId, ChatMessage, ChatSession } from "../types";
 import { useApp } from "../store/AppContext";
 import { AI_PROVIDERS, getEffectiveModel, getProviderMeta, isAiConfigured } from "../lib/ai";
+import { MarkdownMessage } from "../components/ai/MarkdownMessage";
 
 interface ChatPageProps {
   sessions: ChatSession[];
@@ -414,13 +415,17 @@ export function ChatPage({
                     className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed ${
                         msg.role === "user"
-                          ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)] font-medium"
+                          ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)] font-medium whitespace-pre-wrap"
                           : "bg-[var(--t-surface-subtle)] border border-[var(--t-border)] text-[var(--t-ink)]"
                       }`}
                     >
-                      {msg.content}
+                      {msg.role === "assistant" ? (
+                        <MarkdownMessage content={msg.content} />
+                      ) : (
+                        msg.content
+                      )}
                     </div>
                   </div>
                 ))}

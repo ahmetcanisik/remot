@@ -20,6 +20,7 @@ import {
   type WorkEntry,
   type WorkStatus,
 } from "../types";
+import type { ImportResolutionMap } from "../lib/importDuplicates";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
 import { api } from "../lib/api";
 import {
@@ -47,7 +48,14 @@ type Action =
   | { type: "UPDATE_SETTINGS"; payload: Partial<UserSettings> }
   | { type: "COMPLETE_SETUP" }
   | { type: "RESET_SETUP" }
-  | { type: "IMPORT_EXTRACTED_DATA"; payload: { projectsToAdd: Project[]; entriesToAdd: WorkEntry[] } }
+  | {
+      type: "IMPORT_EXTRACTED_DATA";
+      payload: {
+        projectsToAdd: Project[];
+        entriesToAdd: WorkEntry[];
+        entriesToUpdate?: WorkEntry[];
+      };
+    }
   | { type: "REPLACE_STATE"; payload: AppState };
 
 function uid(prefix: string): string {
@@ -202,10 +210,17 @@ function reducer(state: AppState, action: Action): AppState {
       for (const p of action.payload.projectsToAdd) {
         customPlatforms = mergeCustomPlatform(customPlatforms, p.platform);
       }
+      const updatesById = new Map(
+        (action.payload.entriesToUpdate ?? []).map((e) => [e.id, e])
+      );
+      const nextExistingEntries =
+        updatesById.size > 0
+          ? state.entries.map((e) => updatesById.get(e.id) ?? e)
+          : state.entries;
       return {
         ...state,
         projects: [...state.projects, ...action.payload.projectsToAdd],
-        entries: [...action.payload.entriesToAdd, ...state.entries],
+        entries: [...action.payload.entriesToAdd, ...nextExistingEntries],
         settings:
           customPlatforms !== state.settings.customPlatforms
             ? { ...state.settings, customPlatforms }
@@ -366,7 +381,15 @@ interface AppContextValue {
   updateSettings: (partial: Partial<UserSettings>) => void;
   completeSetup: () => void;
   resetSetup: () => void;
-  importExtractedData: (items: ExtractedImportItem[]) => { addedEntries: number; addedProjects: number };
+  importExtractedData: (
+    items: ExtractedImportItem[],
+    resolutions?: ImportResolutionMap
+  ) => {
+    addedEntries: number;
+    updatedEntries: number;
+    skippedEntries: number;
+    addedProjects: number;
+  };
   importJson: (jsonText: string) => boolean;
   loadSampleData: () => void;
   clearAllData: () => void;
@@ -571,81 +594,114 @@ export function AppProvider({
     dispatch({ type: "DISCARD_TIMER" });
   }, []);
 
-  const importExtractedData = useCallback((items: ExtractedImportItem[]) => {
-    const current = stateRef.current;
-    const selected = items.filter((item) => item.selected);
-    if (selected.length === 0) {
-      return { addedEntries: 0, addedProjects: 0 };
-    }
-
-    const existingByName = new Map(
-      current.projects.map((p) => [p.name.trim().toLowerCase(), p])
-    );
-    const projectsToAdd: Project[] = [];
-    const now = new Date().toISOString();
-
-    for (const item of selected) {
-      if (item.projectId && current.projects.some((p) => p.id === item.projectId)) {
-        continue;
+  const importExtractedData = useCallback(
+    (items: ExtractedImportItem[], resolutions?: ImportResolutionMap) => {
+      const current = stateRef.current;
+      const selected = items.filter((item) => item.selected);
+      if (selected.length === 0) {
+        return { addedEntries: 0, updatedEntries: 0, skippedEntries: 0, addedProjects: 0 };
       }
-      const cleanName = item.projectName.trim() || "Other";
-      const key = cleanName.toLowerCase();
-      if (existingByName.has(key)) continue;
 
-      const preset = PROJECT_PRESETS.find((p) => p.name.toLowerCase() === key);
-      const color =
-        preset?.color ?? COLOR_CYCLE[(current.projects.length + projectsToAdd.length) % COLOR_CYCLE.length];
-      const nextProject: Project = {
-        id: uid("prj"),
-        name: preset?.name ?? cleanName,
-        platform: item.platform.trim() || preset?.platform || cleanName,
-        sector: preset?.sector ?? item.sector ?? "Other",
-        billingType: preset?.billingType ?? "hourly",
-        defaultRate: preset?.defaultRate ?? (item.rate > 0 ? item.rate : 0),
-        feePercent: preset?.feePercent ?? 0,
-        payoutCycle: preset?.payoutCycle ?? "manual",
-        color,
-        portalUrl: preset?.portalUrl || undefined,
-        status: "active",
-        createdAt: now,
-      };
-      existingByName.set(key, nextProject);
-      projectsToAdd.push(nextProject);
-    }
-
-    const allProjects = [...current.projects, ...projectsToAdd];
-    const entriesToAdd: WorkEntry[] = selected.map((item) => {
-      let resolvedId = item.projectId;
-      if (!resolvedId || !allProjects.some((p) => p.id === resolvedId)) {
-        const key = (item.projectName.trim() || "Other").toLowerCase();
-        resolvedId = existingByName.get(key)?.id ?? allProjects[0]?.id ?? "";
+      const activeItems = selected.filter((item) => resolutions?.[item.id]?.action !== "skip");
+      const skippedEntries = selected.length - activeItems.length;
+      if (activeItems.length === 0) {
+        return { addedEntries: 0, updatedEntries: 0, skippedEntries, addedProjects: 0 };
       }
-      const entryInput = {
-        projectId: resolvedId,
-        title: item.title.trim() || "Imported Earnings",
-        date: item.date || now.slice(0, 10),
-        hours: Math.max(0, Number(item.hours) || 0),
-        quantity: Math.max(0, Number(item.quantity) || 1),
-        rate: Math.max(0, Number(item.rate) || 0),
-        status: item.status,
-      };
-      const amounts = calcAmounts(entryInput, allProjects);
+
+      const existingByName = new Map(
+        current.projects.map((p) => [p.name.trim().toLowerCase(), p])
+      );
+      const existingEntryMap = new Map(current.entries.map((e) => [e.id, e]));
+      const projectsToAdd: Project[] = [];
+      const now = new Date().toISOString();
+
+      for (const item of activeItems) {
+        if (item.projectId && current.projects.some((p) => p.id === item.projectId)) {
+          continue;
+        }
+        const cleanName = item.projectName.trim() || "Other";
+        const key = cleanName.toLowerCase();
+        if (existingByName.has(key)) continue;
+
+        const preset = PROJECT_PRESETS.find((p) => p.name.toLowerCase() === key);
+        const color =
+          preset?.color ??
+          COLOR_CYCLE[(current.projects.length + projectsToAdd.length) % COLOR_CYCLE.length];
+        const nextProject: Project = {
+          id: uid("prj"),
+          name: preset?.name ?? cleanName,
+          platform: item.platform.trim() || preset?.platform || cleanName,
+          sector: preset?.sector ?? item.sector ?? "Other",
+          billingType: preset?.billingType ?? "hourly",
+          defaultRate: preset?.defaultRate ?? (item.rate > 0 ? item.rate : 0),
+          feePercent: preset?.feePercent ?? 0,
+          payoutCycle: preset?.payoutCycle ?? "manual",
+          color,
+          portalUrl: preset?.portalUrl || undefined,
+          status: "active",
+          createdAt: now,
+        };
+        existingByName.set(key, nextProject);
+        projectsToAdd.push(nextProject);
+      }
+
+      const allProjects = [...current.projects, ...projectsToAdd];
+      const entriesToAdd: WorkEntry[] = [];
+      const entriesToUpdate: WorkEntry[] = [];
+
+      for (const item of activeItems) {
+        let resolvedId = item.projectId;
+        if (!resolvedId || !allProjects.some((p) => p.id === resolvedId)) {
+          const key = (item.projectName.trim() || "Other").toLowerCase();
+          resolvedId = existingByName.get(key)?.id ?? allProjects[0]?.id ?? "";
+        }
+        const entryInput = {
+          projectId: resolvedId,
+          title: item.title.trim() || "Imported Earnings",
+          date: item.date || now.slice(0, 10),
+          hours: Math.max(0, Number(item.hours) || 0),
+          quantity: Math.max(0, Number(item.quantity) || 1),
+          rate: Math.max(0, Number(item.rate) || 0),
+          status: item.status,
+        };
+        const amounts = calcAmounts(entryInput, allProjects);
+        const res = resolutions?.[item.id];
+        if (res?.action === "replace" && existingEntryMap.has(res.existingEntryId)) {
+          const existing = existingEntryMap.get(res.existingEntryId)!;
+          entriesToUpdate.push({
+            ...existing,
+            ...entryInput,
+            ...amounts,
+            paidAt:
+              entryInput.status === "paid"
+                ? existing.paidAt ?? entryInput.date
+                : undefined,
+          });
+        } else {
+          entriesToAdd.push({
+            ...entryInput,
+            ...amounts,
+            id: uid("ent"),
+            paidAt: entryInput.status === "paid" ? entryInput.date : undefined,
+            createdAt: now,
+          });
+        }
+      }
+
+      dispatch({
+        type: "IMPORT_EXTRACTED_DATA",
+        payload: { projectsToAdd, entriesToAdd, entriesToUpdate },
+      });
+
       return {
-        ...entryInput,
-        ...amounts,
-        id: uid("ent"),
-        paidAt: entryInput.status === "paid" ? entryInput.date : undefined,
-        createdAt: now,
+        addedEntries: entriesToAdd.length,
+        updatedEntries: entriesToUpdate.length,
+        skippedEntries,
+        addedProjects: projectsToAdd.length,
       };
-    });
-
-    dispatch({
-      type: "IMPORT_EXTRACTED_DATA",
-      payload: { projectsToAdd, entriesToAdd },
-    });
-
-    return { addedEntries: entriesToAdd.length, addedProjects: projectsToAdd.length };
-  }, []);
+    },
+    []
+  );
 
   const profileName = accountProfile?.name;
   const profileEmail = accountProfile?.email;
