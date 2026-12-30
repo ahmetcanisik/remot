@@ -20,6 +20,17 @@ Active development branch: `dev` | Production release branch: `main`.
 
 ## Changelog
 
+### `v1.1.0` (Unreleased Polish on `dev`)
+- Fixed `TimerPage` project selector contrast in `obsidian` theme with custom accessible `ThemedSelect` (`hero` and `default` variants with color dots and keyboard navigation).
+- Updated collapsed desktop sidebar to reveal the expand toggle cleanly on hover/focus over the `r.` logo instead of placing a button underneath.
+- Persisted custom platforms added via **Other** permanently in `settings.customPlatforms` (with backwards-compatible Neon Postgres auto-migration in `api/_lib/routes/workspace.ts` and `api/_lib/schema.ts`).
+- Performance & scrolling overhaul: isolated live timer re-renders (`SidebarTimerSection`, `MobileTimerPill`, `LiveTimerReadout`), memoized `AppContext`, analytics, `ProjectsPage`, `TasksPage`, `PayoutsPage`, and chart components, lazy-loaded non-critical routes via `React.lazy`, and added sleek themed `.smooth-scroll` scrollbars + CSS containment.
+- Added zero-dependency XSS-safe `MarkdownMessage` renderer for AI Chat (headings, GFM tables, nested lists, blockquotes, inline code, safe links, copyable fenced code blocks).
+- Added AI Import duplicate conflict detection (`src/lib/importDuplicates.ts`) and interactive **Existing Records Detected** alert screen supporting per-row and bulk **Skip**, **Replace**, and **Keep Both** resolutions.
+- Built theme-aware motion & micro-interaction system (`--ease-out-expo`, `--ease-spring`, `.btn-primary`/`.btn-secondary`, modal/popover/drawer/page entrances), `AnimatedNumber` KPI count-ups, staggered chart animations (`BubbleBreakdownChart`, `DotMatrixChart`, `MonthlyAnalysisChart`), and Overview shimmer skeleton loading.
+- Added modern SaaS web landing page at `/` (`LandingPage.tsx`) with live 3-theme switcher, interactive bento preview, and protected `/dashboard`, `/login`, and `/signup` routing (while keeping native Tauri builds launching directly into the app).
+- Generated custom 16:9 `remot` banner (`docs/assets/banner.png`), captured real app screenshots (`landing.png`, `dashboard-obsidian.png`, `dashboard-dark.png`, `dashboard-nordic.png`, `ai-chat.png`, `timer-obsidian.png`), and modernized `README.md`.
+
 ### `v1.1.0`
 - Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.
 - Added pure-TS earnings file parser (`.csv`, `.xlsx`, `.xml`, `.json`, `.pdf`) and multi-provider AI client (`OpenAI`, `Anthropic`, `Google Gemini`, `OpenRouter`, `Ollama`, `Custom`) supporting both AI Earnings Import (with editable review table & atomic platform/entry import) and the top-of-screen AI Chat Bar on Overview.

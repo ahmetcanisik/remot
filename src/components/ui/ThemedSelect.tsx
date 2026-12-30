@@ -114,7 +114,9 @@ export function ThemedSelect({
         <span className="flex items-center gap-2.5 min-w-0">
           {selected?.dotColor && (
             <span
-              className="h-2.5 w-2.5 rounded-full shrink-0"
+              className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                isHero ? "ring-1 ring-white/25" : "ring-1 ring-black/10"
+              }`}
               style={{ backgroundColor: selected.dotColor }}
             />
           )}
@@ -184,7 +186,9 @@ export function ThemedSelect({
                   <span className="flex items-center gap-2.5 min-w-0">
                     {opt.dotColor && (
                       <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0 ring-1 ring-black/10"
+                        className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                          isHero && !isSelected ? "ring-1 ring-white/25" : "ring-1 ring-black/15"
+                        }`}
                         style={{ backgroundColor: opt.dotColor }}
                       />
                     )}
