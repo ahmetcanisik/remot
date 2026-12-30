@@ -51,17 +51,15 @@
 
 ## Features
 
-- **Modern SaaS Web Entry & Protected `/dashboard`** — Visitors land on a responsive product showcase at `/` with live theme switching; authenticated users work inside the protected `/dashboard` workspace (native Linux & Android apps launch straight into the app).
-- **Animated Bento Dashboard** — Net earnings summary with period delta, animated KPI count-ups, staggered Bubble Breakdown chart, 12-day Consistency Dot Matrix, hatched Monthly/Weekly Income Analysis chart, and shimmer skeleton hydration.
-- **Projects & Persistent Custom Platforms** — 20 built-in presets (`Outlier`, `DataAnnotation`, `AppenExperts`, `Scale AI`, `Remotasks`, `Alignerr`, `Stellar AI`, `Mercor`, `TELUS Digital`, `OneForma`, `Welocalize`, `Upwork`, `Fiverr`, `Toptal`, `Freelancer`, `Prolific`, `UserTesting`, `uTest`, `Clickworker`, `Direct Client`) plus custom **Other** platforms that persist permanently across sessions and cloud sync.
-- **AI Chat with Full Markdown** — Ask questions about your earnings, projects, payouts, and goals using `Google Gemini` (default: `gemini-2.5-flash-lite`), `OpenAI`, `Anthropic`, `OpenRouter`, `Ollama`, or any custom endpoint. Responses render rich XSS-safe Markdown (headings, GFM tables, lists, blockquotes, inline code, and copyable code blocks) with persistent per-account chat history.
-- **Smart AI Import with Duplicate Conflict Guard** — Drop `.csv`, `.xlsx`, `.xml`, `.json`, or `.pdf` statements. Detected duplicates trigger an interactive side-by-side **Existing Records Detected** alert letting you **Skip**, **Replace**, or **Keep Both** per row or in bulk.
-- **Zero-Drift Live Timer** — Epoch-based stopwatch (`accumulatedMs + (Date.now() - startedAt)`) synced with the collapsible hover-expand sidebar card so backgrounding or switching tabs never loses time.
-- **Tasks, Payouts & Analytics** — Status workflow (`Active` → `Review` → `Pending` → `Paid`), pagination, 1-click **Mark Paid**, sector distribution, effective hourly rate comparison, and monthly/weekly goals.
-- **Accounts, Google OAuth & Cloud Sync** — Offline-first local cache backed by **Neon Postgres** via a hardened Vercel Serverless API with HS256 JWTs, rotating refresh tokens, recovery codes, lock screen, active session revocation, and **Google OAuth 2.0 + OIDC**. Your AI API key stays strictly local on device.
-- **3 Crafted Themes & Tactile Motion** — Switch between **Obsidian Lime**, **Dark Mode**, and **Nordic Calm** with theme-aware button micro-interactions, smooth scrolling, and animated modals/popovers (honoring `prefers-reduced-motion`).
-- **Portable Exports** — Export your full workspace in **JSON**, **CSV**, **XML**, **XLSX**, or **PDF**, or restore backups anytime in **Settings**.
-- **Cross-Platform Auto-Updates** — Signed Linux `.AppImage` in-app updates via `tauri-plugin-updater` and Android APK manifest checking via GitHub Releases.
+- **See all your income in one place** — Know exactly how much you earned today, this week, or this month across every platform, with platform fees already deducted so you always see what you actually keep.
+- **Works with your platforms & custom clients** — Pick from 20 popular remote work platforms or add your own clients. Once you add a custom platform, it stays saved for future projects.
+- **Track time across phone & computer seamlessly** — Start a timer on your computer and stop it from your phone. Your running timer, logged sessions, and balances automatically stay in sync across all your devices — even if you switch apps or lose connection briefly.
+- **Import payout files without duplicate headaches** — Drop a CSV, Excel, PDF, XML, or JSON statement and let AI turn it into clean entries. If a record already exists, `remot` highlights it and asks whether you want to skip, replace, or keep both.
+- **Ask AI plain questions about your work** — Ask about your best-paying project, pending payouts, or monthly targets and get clear, formatted answers with tables and summaries. Set up your AI model once and use it automatically on every device you sign in to.
+- **Organize your day with Todos & Notes** — Keep quick checklists with priorities, due dates, and project links, and write searchable, pinnable Markdown notes right next to your work.
+- **Stay on top of pending payouts & goals** — Follow every job from active work to paid, clear payouts in one click, compare your real hourly rate across projects, and track your monthly income and weekly hour goals.
+- **Choose your look & keep full control of your data** — Switch anytime between **Obsidian Lime**, **Dark Mode**, and **Nordic Calm**, and export your records whenever you like as **JSON**, **CSV**, **Excel (`.xlsx`)**, **XML**, or **PDF**.
+- **Always up to date** — Get smooth automatic updates on Linux desktop and update alerts on Android, or use the web app right from your browser.
 
 ---
 

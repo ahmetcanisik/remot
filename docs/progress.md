@@ -30,6 +30,10 @@ Active development branch: `dev` | Production release branch: `main`.
 - Built theme-aware motion & micro-interaction system (`--ease-out-expo`, `--ease-spring`, `.btn-primary`/`.btn-secondary`, modal/popover/drawer/page entrances), `AnimatedNumber` KPI count-ups, staggered chart animations (`BubbleBreakdownChart`, `DotMatrixChart`, `MonthlyAnalysisChart`), and Overview shimmer skeleton loading.
 - Added modern SaaS web landing page at `/` (`LandingPage.tsx`) with live 3-theme switcher, interactive bento preview, and protected `/dashboard`, `/login`, and `/signup` routing (while keeping native Tauri builds launching directly into the app).
 - Generated custom 16:9 `remot` banner (`docs/assets/banner.png`), captured real app screenshots (`landing.png`, `dashboard-obsidian.png`, `dashboard-dark.png`, `dashboard-nordic.png`, `ai-chat.png`, `timer-obsidian.png`), and modernized `README.md`.
+- Upgraded cloud sync to prevent stale-device overwrites: added `workspace_revision` optimistic concurrency (`409` conflict response), lightweight `?sinceRevision=` polling on focus/visibility/online/15s, timestamped `timerUpdatedAt` + 3-way merge engine (`src/lib/workspaceSync.ts`), and AES-256-GCM encrypted `ai_api_key_enc` cloud sync so AI model settings follow the account across devices (with automatic one-time migration of pre-existing local keys).
+- Added synced **Todos** checklist (`src/pages/TodosPage.tsx`, `todos` Postgres table) with priorities (`High`/`Medium`/`Low`), due dates, overdue highlights, project links, inline edit, and clear-completed.
+- Added synced **Notes** Markdown workspace (`src/pages/NotesPage.tsx`, `notes` Postgres table) with split sidebar/editor, Edit/Preview toggle using `MarkdownMessage`, pinning, tags, project links, word/char counters, and responsive mobile drawer.
+- Rewrote `README.md` **Features** section in plain, end-user focused language.
 
 ### `v1.1.0`
 - Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.
