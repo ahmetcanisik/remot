@@ -77,6 +77,7 @@ type Action =
   | { type: "PAUSE_TIMER" }
   | { type: "RESUME_TIMER" }
   | { type: "UPDATE_TIMER_META"; payload: { projectId?: string; title?: string; rate?: number } }
+  | { type: "TRIM_TIMER_MS"; payload: number }
   | { type: "DISCARD_TIMER" }
   | { type: "STOP_AND_SAVE_TIMER" }
   | { type: "UPDATE_SETTINGS"; payload: Partial<UserSettings> }
@@ -336,6 +337,20 @@ function reducer(state: AppState, action: Action): AppState {
     case "UPDATE_TIMER_META": {
       if (!state.timer) return state;
       return { ...state, timer: { ...state.timer, ...action.payload }, timerUpdatedAt: ts };
+    }
+    case "TRIM_TIMER_MS": {
+      if (!state.timer || action.payload <= 0) return state;
+      const elapsed = getTimerElapsedMs(state.timer);
+      const nextElapsed = Math.max(0, elapsed - action.payload);
+      return {
+        ...state,
+        timer: {
+          ...state.timer,
+          accumulatedMs: nextElapsed,
+          startedAt: state.timer.running ? Date.now() : null,
+        },
+        timerUpdatedAt: ts,
+      };
     }
     case "DISCARD_TIMER":
       return { ...state, timer: null, timerUpdatedAt: ts };
@@ -685,6 +700,7 @@ interface AppContextValue {
   pauseTimer: () => void;
   resumeTimer: () => void;
   updateTimerMeta: (meta: { projectId?: string; title?: string; rate?: number }) => void;
+  trimTimerMs: (ms: number) => void;
   stopAndSaveTimer: () => void;
   discardTimer: () => void;
   updateSettings: (partial: Partial<UserSettings>) => void;
@@ -1289,6 +1305,10 @@ export function AppProvider({
       dispatch({ type: "UPDATE_TIMER_META", payload: meta }),
     []
   );
+  const trimTimerMs = useCallback(
+    (ms: number) => dispatch({ type: "TRIM_TIMER_MS", payload: ms }),
+    []
+  );
   const discardTimer = useCallback(() => dispatch({ type: "DISCARD_TIMER" }), []);
   const updateSettings = useCallback(
     (partial: Partial<UserSettings>) => dispatch({ type: "UPDATE_SETTINGS", payload: partial }),
@@ -1331,6 +1351,7 @@ export function AppProvider({
       pauseTimer,
       resumeTimer,
       updateTimerMeta,
+      trimTimerMs,
       stopAndSaveTimer,
       discardTimer,
       updateSettings,
@@ -1370,6 +1391,7 @@ export function AppProvider({
       pauseTimer,
       resumeTimer,
       updateTimerMeta,
+      trimTimerMs,
       stopAndSaveTimer,
       discardTimer,
       updateSettings,
