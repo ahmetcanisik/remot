@@ -945,7 +945,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               </button>
             </div>
             <span className="text-[11px] font-medium text-[var(--t-muted)]">
-              Stored locally on this device only.
+              Encrypted and synced across all your devices.
             </span>
           </label>
         </div>

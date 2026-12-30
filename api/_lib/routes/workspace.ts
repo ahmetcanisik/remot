@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { decryptText, encryptText } from "../crypto.js";
 import { getDb } from "../db.js";
 import {
   enforceActiveSession,
@@ -20,6 +21,8 @@ import {
   toSafeString,
 } from "../validation.js";
 
+const VALID_TODO_PRIORITIES = new Set(["low", "medium", "high"]);
+
 let schemaMigrationsReady: Promise<void> | null = null;
 
 function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
@@ -27,6 +30,37 @@ function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
     schemaMigrationsReady = Promise.all([
       sql`ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT ''`,
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS custom_platforms JSONB NOT NULL DEFAULT '[]'::jsonb`,
+      sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS ai_api_key_enc TEXT NOT NULL DEFAULT ''`,
+      sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS workspace_revision BIGINT NOT NULL DEFAULT 1`,
+      sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS timer_updated_at TIMESTAMPTZ`,
+      sql`
+        CREATE TABLE IF NOT EXISTS todos (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          completed BOOLEAN NOT NULL DEFAULT FALSE,
+          priority TEXT NOT NULL DEFAULT 'medium',
+          due_date TEXT,
+          project_id TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, id)
+        )
+      `,
+      sql`
+        CREATE TABLE IF NOT EXISTS notes (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          id TEXT NOT NULL,
+          title TEXT NOT NULL DEFAULT '',
+          content TEXT NOT NULL DEFAULT '',
+          project_id TEXT,
+          tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+          pinned BOOLEAN NOT NULL DEFAULT FALSE,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, id)
+        )
+      `,
     ])
       .then(() => undefined)
       .catch((err) => {
@@ -50,6 +84,7 @@ interface ProjectInput {
   portalUrl?: string;
   status: string;
   createdAt: string;
+  updatedAt: string;
 }
 
 interface EntryInput {
@@ -67,6 +102,180 @@ interface EntryInput {
   status: string;
   paidAt?: string;
   createdAt: string;
+  updatedAt: string;
+}
+
+interface TodoInput {
+  id: string;
+  title: string;
+  completed: boolean;
+  priority: string;
+  dueDate?: string;
+  projectId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface NoteInput {
+  id: string;
+  title: string;
+  content: string;
+  projectId?: string;
+  tags: string[];
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function safeIso(value: unknown, fallbackIso: string): string {
+  if (typeof value !== "string" || !value.trim()) return fallbackIso;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : fallbackIso;
+}
+
+async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) {
+  const [projectRows, entryRows, todoRows, noteRows, settingsRows] = await Promise.all([
+    sql`SELECT * FROM platforms WHERE user_id = ${userId} ORDER BY created_at ASC`,
+    sql`SELECT * FROM work_entries WHERE user_id = ${userId} ORDER BY work_date DESC, created_at DESC`,
+    sql`SELECT * FROM todos WHERE user_id = ${userId} ORDER BY created_at DESC`,
+    sql`SELECT * FROM notes WHERE user_id = ${userId} ORDER BY pinned DESC, updated_at DESC`,
+    sql`SELECT * FROM user_settings WHERE user_id = ${userId} LIMIT 1`,
+  ]);
+
+  const projects = (projectRows as Array<Record<string, unknown>>).map((p) => {
+    const name = String(p.name);
+    const createdAt = new Date(String(p.created_at)).toISOString();
+    return {
+      id: String(p.id),
+      name,
+      platform: p.platform ? String(p.platform) : name,
+      sector: String(p.sector),
+      billingType: String(p.billing_type),
+      defaultRate: Number(p.default_rate) || 0,
+      feePercent: Number(p.fee_percent) || 0,
+      payoutCycle: String(p.payout_cycle),
+      color: String(p.color),
+      portalUrl: p.portal_url ? String(p.portal_url) : undefined,
+      status: String(p.status),
+      createdAt,
+      updatedAt: p.updated_at ? new Date(String(p.updated_at)).toISOString() : createdAt,
+    };
+  });
+
+  const entries = (entryRows as Array<Record<string, unknown>>).map((e) => {
+    const createdAt = new Date(String(e.created_at)).toISOString();
+    return {
+      id: String(e.id),
+      projectId: String(e.platform_id),
+      title: String(e.title),
+      date: String(e.work_date),
+      dueDate: e.due_date ? String(e.due_date) : undefined,
+      hours: Number(e.hours) || 0,
+      quantity: Number(e.quantity) || 1,
+      rate: Number(e.rate) || 0,
+      grossAmount: Number(e.gross_amount) || 0,
+      feeAmount: Number(e.fee_amount) || 0,
+      netAmount: Number(e.net_amount) || 0,
+      status: String(e.status),
+      paidAt: e.paid_at ? String(e.paid_at) : undefined,
+      createdAt,
+      updatedAt: e.updated_at ? new Date(String(e.updated_at)).toISOString() : createdAt,
+    };
+  });
+
+  const todos = (todoRows as Array<Record<string, unknown>>).map((t) => {
+    const createdAt = new Date(String(t.created_at)).toISOString();
+    return {
+      id: String(t.id),
+      title: String(t.title),
+      completed: Boolean(t.completed),
+      priority: VALID_TODO_PRIORITIES.has(String(t.priority)) ? String(t.priority) : "medium",
+      dueDate: t.due_date ? String(t.due_date) : undefined,
+      projectId: t.project_id ? String(t.project_id) : undefined,
+      createdAt,
+      updatedAt: t.updated_at ? new Date(String(t.updated_at)).toISOString() : createdAt,
+    };
+  });
+
+  const notes = (noteRows as Array<Record<string, unknown>>).map((n) => {
+    const createdAt = new Date(String(n.created_at)).toISOString();
+    const rawTags = n.tags;
+    const tags = Array.isArray(rawTags)
+      ? rawTags.filter((tag): tag is string => typeof tag === "string" && tag.trim().length > 0).slice(0, 20)
+      : [];
+    return {
+      id: String(n.id),
+      title: String(n.title ?? ""),
+      content: String(n.content ?? ""),
+      projectId: n.project_id ? String(n.project_id) : undefined,
+      tags,
+      pinned: Boolean(n.pinned),
+      createdAt,
+      updatedAt: n.updated_at ? new Date(String(n.updated_at)).toISOString() : createdAt,
+    };
+  });
+
+  const s = (settingsRows as Array<Record<string, unknown>>)[0];
+  let activeTimer: Record<string, unknown> | null = null;
+  if (s?.active_timer && typeof s.active_timer === "object") {
+    const rawTimer = s.active_timer as Record<string, unknown>;
+    const { platformId: legacyTimerPlatformId, ...restTimer } = rawTimer;
+    activeTimer = {
+      ...restTimer,
+      projectId: restTimer.projectId ?? legacyTimerPlatformId ?? "",
+    };
+  }
+
+  let decryptedApiKey = "";
+  if (s?.ai_api_key_enc && typeof s.ai_api_key_enc === "string") {
+    try {
+      decryptedApiKey = decryptText(s.ai_api_key_enc);
+    } catch {
+      decryptedApiKey = "";
+    }
+  }
+
+  const rawCustomPlatforms = s?.custom_platforms;
+  const customPlatforms: string[] = Array.isArray(rawCustomPlatforms)
+    ? rawCustomPlatforms
+        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        .map((item) => item.trim().slice(0, 60))
+        .slice(0, 50)
+    : [];
+
+  const settings = {
+    currency: s ? String(s.currency) : "USD",
+    monthlyGoal: s ? Number(s.monthly_goal) || 3500 : 3500,
+    weeklyHoursGoal: s ? Number(s.weekly_hours_goal) || 32 : 32,
+    theme: s && VALID_THEMES.has(String(s.theme)) ? String(s.theme) : "obsidian",
+    ai: {
+      provider: s ? String(s.ai_provider) : "gemini",
+      model: s ? String(s.ai_model) : "gemini-2.5-flash-lite",
+      customModel: s ? String(s.ai_custom_model ?? "") : "",
+      useCustomModel: s ? Boolean(s.ai_use_custom_model) : false,
+      apiKey: decryptedApiKey,
+      baseUrl: s ? String(s.ai_base_url ?? "") : "",
+    },
+    customPlatforms,
+  };
+
+  const revision = s ? Math.max(1, Number(s.workspace_revision) || 1) : 1;
+  const timerUpdatedAt = s?.timer_updated_at
+    ? new Date(String(s.timer_updated_at)).toISOString()
+    : null;
+
+  return {
+    projects,
+    entries,
+    todos,
+    notes,
+    timer: activeTimer,
+    timerUpdatedAt,
+    settings,
+    setupCompleted: Boolean(s?.setup_completed),
+    revision,
+    updatedAt: s?.updated_at ? new Date(String(s.updated_at)).toISOString() : null,
+  };
 }
 
 export async function handleWorkspaceRoute(
@@ -84,109 +293,71 @@ export async function handleWorkspaceRoute(
   const sql = getDb();
   await ensureWorkspaceColumns(sql);
 
-  // GET /api/v1/workspace
+  // GET /api/v1/workspace[?sinceRevision=N]
   if (method === "GET") {
-    const [projectRows, entryRows, settingsRows] = await Promise.all([
-      sql`SELECT * FROM platforms WHERE user_id = ${auth.sub} ORDER BY created_at ASC`,
-      sql`SELECT * FROM work_entries WHERE user_id = ${auth.sub} ORDER BY work_date DESC, created_at DESC`,
-      sql`SELECT * FROM user_settings WHERE user_id = ${auth.sub} LIMIT 1`,
-    ]);
-
-    const projects = (projectRows as Array<Record<string, unknown>>).map((p) => {
-      const name = String(p.name);
-      return {
-        id: String(p.id),
-        name,
-        platform: p.platform ? String(p.platform) : name,
-        sector: String(p.sector),
-        billingType: String(p.billing_type),
-        defaultRate: Number(p.default_rate) || 0,
-        feePercent: Number(p.fee_percent) || 0,
-        payoutCycle: String(p.payout_cycle),
-        color: String(p.color),
-        portalUrl: p.portal_url ? String(p.portal_url) : undefined,
-        status: String(p.status),
-        createdAt: new Date(String(p.created_at)).toISOString(),
-      };
-    });
-
-    const entries = (entryRows as Array<Record<string, unknown>>).map((e) => ({
-      id: String(e.id),
-      projectId: String(e.platform_id),
-      title: String(e.title),
-      date: String(e.work_date),
-      dueDate: e.due_date ? String(e.due_date) : undefined,
-      hours: Number(e.hours) || 0,
-      quantity: Number(e.quantity) || 1,
-      rate: Number(e.rate) || 0,
-      grossAmount: Number(e.gross_amount) || 0,
-      feeAmount: Number(e.fee_amount) || 0,
-      netAmount: Number(e.net_amount) || 0,
-      status: String(e.status),
-      paidAt: e.paid_at ? String(e.paid_at) : undefined,
-      createdAt: new Date(String(e.created_at)).toISOString(),
-    }));
-
-    const s = (settingsRows as Array<Record<string, unknown>>)[0];
-    let activeTimer: Record<string, unknown> | null = null;
-    if (s?.active_timer && typeof s.active_timer === "object") {
-      const rawTimer = s.active_timer as Record<string, unknown>;
-      const { platformId: legacyTimerPlatformId, ...restTimer } = rawTimer;
-      activeTimer = {
-        ...restTimer,
-        projectId: restTimer.projectId ?? legacyTimerPlatformId ?? "",
-      };
+    const sinceParam = url.searchParams.get("sinceRevision");
+    if (sinceParam) {
+      const sinceRevision = Number(sinceParam);
+      if (Number.isInteger(sinceRevision) && sinceRevision > 0) {
+        const rows = (await sql`
+          SELECT workspace_revision FROM user_settings WHERE user_id = ${auth.sub} LIMIT 1
+        `) as Array<Record<string, unknown>>;
+        const currentRevision = rows[0] ? Math.max(1, Number(rows[0].workspace_revision) || 1) : 1;
+        if (currentRevision === sinceRevision) {
+          sendJson(res, 200, { unchanged: true, revision: currentRevision });
+          return true;
+        }
+      }
     }
 
-    const rawCustomPlatforms = s?.custom_platforms;
-    const customPlatforms: string[] = Array.isArray(rawCustomPlatforms)
-      ? rawCustomPlatforms
-          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-          .map((item) => item.trim().slice(0, 60))
-          .slice(0, 50)
-      : [];
-
-    const settings = {
-      currency: s ? String(s.currency) : "USD",
-      monthlyGoal: s ? Number(s.monthly_goal) || 3500 : 3500,
-      weeklyHoursGoal: s ? Number(s.weekly_hours_goal) || 32 : 32,
-      theme: s && VALID_THEMES.has(String(s.theme)) ? String(s.theme) : "obsidian",
-      ai: {
-        provider: s ? String(s.ai_provider) : "gemini",
-        model: s ? String(s.ai_model) : "gemini-2.5-flash-lite",
-        customModel: s ? String(s.ai_custom_model ?? "") : "",
-        useCustomModel: s ? Boolean(s.ai_use_custom_model) : false,
-        apiKey: "", // Intentionally never stored on server
-        baseUrl: s ? String(s.ai_base_url ?? "") : "",
-      },
-      customPlatforms,
-    };
-
-    sendJson(res, 200, {
-      projects,
-      entries,
-      timer: activeTimer,
-      settings,
-      setupCompleted: Boolean(s?.setup_completed),
-      updatedAt: s?.updated_at ? new Date(String(s.updated_at)).toISOString() : null,
-    });
+    const workspace = await loadUserWorkspace(sql, auth.sub);
+    sendJson(res, 200, workspace);
     return true;
   }
 
   // PUT /api/v1/workspace
   if (method === "PUT") {
     const body = await readJsonBody(req);
+    const revRows = (await sql`
+      SELECT workspace_revision FROM user_settings WHERE user_id = ${auth.sub} LIMIT 1
+    `) as Array<Record<string, unknown>>;
+    const currentRevision = revRows[0] ? Math.max(1, Number(revRows[0].workspace_revision) || 1) : 0;
+
+    if (
+      typeof body.baseRevision === "number" &&
+      Number.isInteger(body.baseRevision) &&
+      currentRevision > 0 &&
+      body.baseRevision !== currentRevision
+    ) {
+      const latest = await loadUserWorkspace(sql, auth.sub);
+      sendJson(res, 409, {
+        error: "Workspace has newer changes from another device.",
+        conflict: true,
+        workspace: latest,
+      });
+      return true;
+    }
+
     const rawProjects = Array.isArray(body.projects)
       ? body.projects
       : Array.isArray(body.platforms)
       ? body.platforms
       : [];
     const rawEntries = Array.isArray(body.entries) ? body.entries : [];
+    const rawTodos = Array.isArray(body.todos) ? body.todos : [];
+    const rawNotes = Array.isArray(body.notes) ? body.notes : [];
 
-    if (rawProjects.length > 200 || rawEntries.length > 5000) {
+    if (
+      rawProjects.length > 200 ||
+      rawEntries.length > 5000 ||
+      rawTodos.length > 1000 ||
+      rawNotes.length > 1000
+    ) {
       sendError(res, 400, "Workspace exceeds maximum allowed size.");
       return true;
     }
+
+    const nowIso = new Date().toISOString();
 
     const projects: ProjectInput[] = [];
     const projectMap = new Map<string, ProjectInput>();
@@ -199,6 +370,7 @@ export async function handleWorkspaceRoute(
       const billingType = VALID_BILLING_TYPES.has(String(p.billingType))
         ? String(p.billingType)
         : "hourly";
+      const createdAt = safeIso(p.createdAt, nowIso);
       const normalized: ProjectInput = {
         id,
         name,
@@ -213,7 +385,8 @@ export async function handleWorkspaceRoute(
         color: VALID_PROJECT_COLORS.has(String(p.color)) ? String(p.color) : "lavender",
         portalUrl: toSafeString(p.portalUrl, 400) || undefined,
         status: VALID_PROJECT_STATUS.has(String(p.status)) ? String(p.status) : "active",
-        createdAt: toSafeString(p.createdAt, 40, new Date().toISOString()),
+        createdAt,
+        updatedAt: safeIso(p.updatedAt, createdAt),
       };
       projects.push(normalized);
       projectMap.set(id, normalized);
@@ -238,12 +411,13 @@ export async function handleWorkspaceRoute(
       const feePct = prj?.feePercent ?? 0;
       const fee = Number(((gross * feePct) / 100).toFixed(2));
       const net = Number((gross - fee).toFixed(2));
+      const createdAt = safeIso(e.createdAt, nowIso);
 
       entries.push({
         id,
         projectId,
         title: toSafeString(e.title, 200, "Work Log"),
-        date: toSafeString(e.date, 20, new Date().toISOString().slice(0, 10)),
+        date: toSafeString(e.date, 20, nowIso.slice(0, 10)),
         dueDate: toSafeString(e.dueDate, 20) || undefined,
         hours,
         quantity,
@@ -253,7 +427,60 @@ export async function handleWorkspaceRoute(
         netAmount: net,
         status: VALID_WORK_STATUS.has(String(e.status)) ? String(e.status) : "active",
         paidAt: toSafeString(e.paidAt, 20) || undefined,
-        createdAt: toSafeString(e.createdAt, 40, new Date().toISOString()),
+        createdAt,
+        updatedAt: safeIso(e.updatedAt, createdAt),
+      });
+    }
+
+    const todos: TodoInput[] = [];
+    for (const item of rawTodos) {
+      if (!item || typeof item !== "object") continue;
+      const t = item as Record<string, unknown>;
+      const id = toSafeString(t.id, 80);
+      const title = toSafeString(t.title, 300);
+      if (!id || !title) continue;
+      const createdAt = safeIso(t.createdAt, nowIso);
+      todos.push({
+        id,
+        title,
+        completed: Boolean(t.completed),
+        priority: VALID_TODO_PRIORITIES.has(String(t.priority)) ? String(t.priority) : "medium",
+        dueDate: toSafeString(t.dueDate, 20) || undefined,
+        projectId: toSafeString(t.projectId, 80) || undefined,
+        createdAt,
+        updatedAt: safeIso(t.updatedAt, createdAt),
+      });
+    }
+
+    const notes: NoteInput[] = [];
+    for (const item of rawNotes) {
+      if (!item || typeof item !== "object") continue;
+      const n = item as Record<string, unknown>;
+      const id = toSafeString(n.id, 80);
+      if (!id) continue;
+      const createdAt = safeIso(n.createdAt, nowIso);
+      const seenTags = new Set<string>();
+      const tags: string[] = [];
+      if (Array.isArray(n.tags)) {
+        for (const rawTag of n.tags) {
+          const clean = toSafeString(rawTag, 40);
+          if (!clean) continue;
+          const lower = clean.toLowerCase();
+          if (seenTags.has(lower)) continue;
+          seenTags.add(lower);
+          tags.push(clean);
+          if (tags.length >= 20) break;
+        }
+      }
+      notes.push({
+        id,
+        title: toSafeString(n.title, 160, ""),
+        content: typeof n.content === "string" ? n.content.slice(0, 50_000) : "",
+        projectId: toSafeString(n.projectId, 80) || undefined,
+        tags,
+        pinned: Boolean(n.pinned),
+        createdAt,
+        updatedAt: safeIso(n.updatedAt, createdAt),
       });
     }
 
@@ -279,9 +506,17 @@ export async function handleWorkspaceRoute(
     const aiCustomModel = toSafeString(rawAi.customModel, 120, "");
     const aiUseCustomModel = Boolean(rawAi.useCustomModel);
     const aiBaseUrl = toSafeString(rawAi.baseUrl, 300, "");
+    const rawApiKey = typeof rawAi.apiKey === "string" ? rawAi.apiKey.trim().slice(0, 400) : "";
+    const aiApiKeyEnc = rawApiKey ? encryptText(rawApiKey) : "";
+
     const setupCompleted = Boolean(body.setupCompleted);
     const activeTimerJson =
       body.timer && typeof body.timer === "object" ? JSON.stringify(body.timer) : null;
+    const timerUpdatedAt =
+      typeof body.timerUpdatedAt === "string" && body.timerUpdatedAt.trim()
+        ? safeIso(body.timerUpdatedAt, nowIso)
+        : null;
+
     const seenCustom = new Set<string>();
     const customPlatforms: string[] = [];
     if (Array.isArray(rawSettings.customPlatforms)) {
@@ -296,11 +531,14 @@ export async function handleWorkspaceRoute(
       }
     }
     const customPlatformsJson = JSON.stringify(customPlatforms);
+    const nextRevision = currentRevision + 1;
 
     // Atomic replacement scoped strictly to auth.sub
     const queries = [
       sql`DELETE FROM work_entries WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM platforms WHERE user_id = ${auth.sub}`,
+      sql`DELETE FROM todos WHERE user_id = ${auth.sub}`,
+      sql`DELETE FROM notes WHERE user_id = ${auth.sub}`,
       ...projects.map(
         (p) => sql`
           INSERT INTO platforms (
@@ -309,7 +547,7 @@ export async function handleWorkspaceRoute(
           ) VALUES (
             ${auth.sub}, ${p.id}, ${p.name}, ${p.platform}, ${p.sector}, ${p.billingType}, ${p.defaultRate},
             ${p.feePercent}, ${p.payoutCycle}, ${p.color}, ${p.portalUrl ?? null}, ${p.status},
-            ${p.createdAt}, NOW()
+            ${p.createdAt}, ${p.updatedAt}
           )
         `
       ),
@@ -321,19 +559,40 @@ export async function handleWorkspaceRoute(
           ) VALUES (
             ${auth.sub}, ${e.id}, ${e.projectId}, ${e.title}, ${e.date}, ${e.dueDate ?? null},
             ${e.hours}, ${e.quantity}, ${e.rate}, ${e.grossAmount}, ${e.feeAmount}, ${e.netAmount},
-            ${e.status}, ${e.paidAt ?? null}, ${e.createdAt}, NOW()
+            ${e.status}, ${e.paidAt ?? null}, ${e.createdAt}, ${e.updatedAt}
+          )
+        `
+      ),
+      ...todos.map(
+        (t) => sql`
+          INSERT INTO todos (
+            user_id, id, title, completed, priority, due_date, project_id, created_at, updated_at
+          ) VALUES (
+            ${auth.sub}, ${t.id}, ${t.title}, ${t.completed}, ${t.priority},
+            ${t.dueDate ?? null}, ${t.projectId ?? null}, ${t.createdAt}, ${t.updatedAt}
+          )
+        `
+      ),
+      ...notes.map(
+        (n) => sql`
+          INSERT INTO notes (
+            user_id, id, title, content, project_id, tags, pinned, created_at, updated_at
+          ) VALUES (
+            ${auth.sub}, ${n.id}, ${n.title}, ${n.content}, ${n.projectId ?? null},
+            ${JSON.stringify(n.tags)}::jsonb, ${n.pinned}, ${n.createdAt}, ${n.updatedAt}
           )
         `
       ),
       sql`
         INSERT INTO user_settings (
           user_id, currency, monthly_goal, weekly_hours_goal, theme,
-          ai_provider, ai_model, ai_custom_model, ai_use_custom_model, ai_base_url,
-          setup_completed, active_timer, custom_platforms, updated_at
+          ai_provider, ai_model, ai_custom_model, ai_use_custom_model, ai_base_url, ai_api_key_enc,
+          setup_completed, active_timer, timer_updated_at, custom_platforms, workspace_revision, updated_at
         ) VALUES (
           ${auth.sub}, ${currency}, ${monthlyGoal}, ${weeklyHoursGoal}, ${theme},
-          ${aiProvider}, ${aiModel}, ${aiCustomModel}, ${aiUseCustomModel}, ${aiBaseUrl},
-          ${setupCompleted}, ${activeTimerJson}::jsonb, ${customPlatformsJson}::jsonb, NOW()
+          ${aiProvider}, ${aiModel}, ${aiCustomModel}, ${aiUseCustomModel}, ${aiBaseUrl}, ${aiApiKeyEnc},
+          ${setupCompleted}, ${activeTimerJson}::jsonb, ${timerUpdatedAt}, ${customPlatformsJson}::jsonb,
+          ${nextRevision}, NOW()
         )
         ON CONFLICT (user_id) DO UPDATE SET
           currency = EXCLUDED.currency,
@@ -345,15 +604,18 @@ export async function handleWorkspaceRoute(
           ai_custom_model = EXCLUDED.ai_custom_model,
           ai_use_custom_model = EXCLUDED.ai_use_custom_model,
           ai_base_url = EXCLUDED.ai_base_url,
+          ai_api_key_enc = EXCLUDED.ai_api_key_enc,
           setup_completed = EXCLUDED.setup_completed,
           active_timer = EXCLUDED.active_timer,
+          timer_updated_at = EXCLUDED.timer_updated_at,
           custom_platforms = EXCLUDED.custom_platforms,
+          workspace_revision = EXCLUDED.workspace_revision,
           updated_at = NOW()
       `,
     ];
 
     await sql.transaction(queries);
-    sendJson(res, 200, { ok: true, updatedAt: new Date().toISOString() });
+    sendJson(res, 200, { ok: true, revision: nextRevision, updatedAt: nowIso });
     return true;
   }
 

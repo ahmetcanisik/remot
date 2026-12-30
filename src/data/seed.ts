@@ -306,7 +306,10 @@ export function createEmptyState(): AppState {
   return {
     projects: [],
     entries: [],
+    todos: [],
+    notes: [],
     timer: null,
+    timerUpdatedAt: null,
     settings: {
       name: "Remote Worker",
       email: "me@remot.app",
@@ -448,7 +451,10 @@ export function createSeedState(): AppState {
   return {
     projects,
     entries,
+    todos: [],
+    notes: [],
     timer: null,
+    timerUpdatedAt: null,
     settings: {
       name: "Ahmet Can",
       email: "can.isik.business@gmail.com",

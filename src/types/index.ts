@@ -30,6 +30,7 @@ export interface Project {
   portalUrl?: string;
   status: ProjectStatus;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type WorkStatus = "active" | "review" | "pending_payout" | "paid";
@@ -49,6 +50,31 @@ export interface WorkEntry {
   status: WorkStatus;
   paidAt?: string;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export type TodoPriority = "low" | "medium" | "high";
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  completed: boolean;
+  priority: TodoPriority;
+  dueDate?: string;
+  projectId?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NoteItem {
+  id: string;
+  title: string;
+  content: string;
+  projectId?: string;
+  tags: string[];
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface ActiveTimer {
@@ -137,7 +163,10 @@ export interface UserSettings {
 export interface AppState {
   projects: Project[];
   entries: WorkEntry[];
+  todos: TodoItem[];
+  notes: NoteItem[];
   timer: ActiveTimer | null;
+  timerUpdatedAt?: string | null;
   settings: UserSettings;
   setupCompleted: boolean;
 }

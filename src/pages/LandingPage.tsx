@@ -398,7 +398,7 @@ export function LandingPage({
               {
                 icon: <ShieldCheck className="h-5 w-5" />,
                 title: "Private by Design",
-                desc: "Your AI API keys never leave your device. Export full backups anytime in JSON, CSV, XML, XLSX, or PDF.",
+                desc: "Your AI API key is encrypted with AES-256-GCM when synced. Export full backups anytime in JSON, CSV, XML, XLSX, or PDF.",
               },
             ].map((feature) => (
               <div
@@ -437,7 +437,7 @@ export function LandingPage({
             </p>
             <div className="flex items-center gap-2 text-xs font-semibold text-[var(--t-hero-muted)]">
               <BarChart3 className="h-4 w-4" style={{ color: barSecondary }} />
-              API keys remain strictly local on your device.
+              Encrypted with AES-256-GCM and synced across your devices.
             </div>
           </div>
 
