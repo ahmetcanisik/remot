@@ -63,7 +63,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
-  const { state, updateSettings, importJson, clearAllData } = useApp();
+  const { state, fxRates, fxUpdatedAt, refreshFxRates, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
     updateProfile,
@@ -500,6 +500,19 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               />
             </label>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-border)] px-3.5 py-2.5 text-xs">
+          <span className="font-medium text-[var(--t-muted)] tabular-nums">
+            Live FX: 1 USD = {fxRates.EUR.toFixed(3)} EUR · {fxRates.GBP.toFixed(3)} GBP · {fxRates.TRY.toFixed(2)} TRY
+            {fxUpdatedAt ? ` · ${new Date(fxUpdatedAt).toLocaleDateString()}` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => void refreshFxRates()}
+            className="rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-surface-hover)] px-3 py-1 text-[11px] font-bold text-[var(--t-ink)] cursor-pointer"
+          >
+            Refresh Rates
+          </button>
         </div>
       </div>
 

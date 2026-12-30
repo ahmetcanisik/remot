@@ -42,7 +42,7 @@ export function OverviewPage({
   onOpenImport,
   onOpenSettings,
 }: OverviewPageProps) {
-  const { state, syncStatus } = useApp();
+  const { state, syncStatus, fxRates } = useApp();
   const [timeframe, setTimeframe] = useState<Timeframe>("month");
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -55,9 +55,11 @@ export function OverviewPage({
         state.entries,
         state.projects,
         timeframe,
-        state.settings.monthlyGoal
+        state.settings.monthlyGoal,
+        state.settings.currency,
+        fxRates
       ),
-    [state.entries, state.projects, timeframe, state.settings.monthlyGoal]
+    [state.entries, state.projects, timeframe, state.settings.monthlyGoal, state.settings.currency, fxRates]
   );
 
   const todayFormatted = useMemo(

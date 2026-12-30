@@ -186,7 +186,7 @@ export function ProjectsPage({ searchQuery, onOpenExternal }: ProjectsPageProps)
                         Earned
                       </div>
                       <div className="text-sm font-bold text-[var(--t-ink)] tabular-nums mt-0.5">
-                        {formatCurrency(st.net, state.settings.currency, 0)}
+                        {formatCurrency(st.net, p.currency ?? state.settings.currency, 0)}
                       </div>
                     </div>
                     <div>
@@ -202,7 +202,7 @@ export function ProjectsPage({ searchQuery, onOpenExternal }: ProjectsPageProps)
                         Rate
                       </div>
                       <div className="text-sm font-bold text-[var(--t-ink)] tabular-nums mt-0.5">
-                        {formatCurrency(st.effective || p.defaultRate, state.settings.currency, 0)}/h
+                        {formatCurrency(st.effective || p.defaultRate, p.currency ?? state.settings.currency, 0)}/h
                       </div>
                     </div>
                   </div>
@@ -211,6 +211,7 @@ export function ProjectsPage({ searchQuery, onOpenExternal }: ProjectsPageProps)
                 <div className="flex items-center justify-between pt-1">
                   <div className="text-[11px] font-medium text-[var(--t-muted)] capitalize">
                     {p.billingType} · {p.payoutCycle.replace("_", " ")}
+                    {p.currency && p.currency !== state.settings.currency ? ` · ${p.currency}` : ""}
                     {p.feePercent > 0 ? ` · ${p.feePercent}% fee` : ""}
                   </div>
 

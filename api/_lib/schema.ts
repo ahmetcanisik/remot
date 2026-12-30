@@ -58,6 +58,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     fee_percent DOUBLE PRECISION NOT NULL DEFAULT 0,
     payout_cycle TEXT NOT NULL,
     color TEXT NOT NULL DEFAULT 'lavender',
+    currency TEXT,
     portal_url TEXT,
     status TEXT NOT NULL DEFAULT 'active',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -65,6 +66,7 @@ export const SCHEMA_STATEMENTS: string[] = [
     PRIMARY KEY (user_id, id)
   )`,
   `ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT ''`,
+  `ALTER TABLE platforms ADD COLUMN IF NOT EXISTS currency TEXT`,
   `CREATE TABLE IF NOT EXISTS work_entries (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     id TEXT NOT NULL,

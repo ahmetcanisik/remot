@@ -27,6 +27,7 @@ export interface Project {
   feePercent: number;
   payoutCycle: PayoutCycle;
   color: ProjectColor;
+  currency?: CurrencyCode;
   portalUrl?: string;
   status: ProjectStatus;
   createdAt: string;

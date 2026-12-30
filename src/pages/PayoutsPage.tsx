@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, Download, Upload } from "lucide-react";
 import { useApp } from "../store/AppContext";
 import { downloadTextFile, entriesToCsv, formatCurrency } from "../lib/analytics";
+import { convertCurrency } from "../lib/fx";
 import { PROJECT_COLORS } from "../types";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
@@ -10,7 +11,7 @@ interface PayoutsPageProps {
 }
 
 export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
-  const { state, setEntryStatus } = useApp();
+  const { state, fxRates, setEntryStatus } = useApp();
   const [pendingPage, setPendingPage] = useState(1);
   const [paidPage, setPaidPage] = useState(1);
   const projectMap = useMemo(
@@ -20,6 +21,8 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
   const ym = useMemo(() => new Date().toISOString().slice(0, 7), []);
 
   const { pending, paid, pendingTotal, clearedMonth, totalFees, netTotal } = useMemo(() => {
+    const toWs = (amount: number, projectId: string) =>
+      convertCurrency(amount, projectMap.get(projectId)?.currency, state.settings.currency, fxRates);
     const pList = state.entries
       .filter((e) => e.status === "pending_payout" || e.status === "review")
       .sort((a, b) => a.date.localeCompare(b.date));
@@ -29,14 +32,14 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
     return {
       pending: pList,
       paid: paidList,
-      pendingTotal: pList.reduce((s, e) => s + e.netAmount, 0),
+      pendingTotal: pList.reduce((s, e) => s + toWs(e.netAmount, e.projectId), 0),
       clearedMonth: paidList
         .filter((e) => (e.paidAt ?? e.date).startsWith(ym))
-        .reduce((s, e) => s + e.netAmount, 0),
-      totalFees: state.entries.reduce((s, e) => s + e.feeAmount, 0),
-      netTotal: paidList.reduce((s, e) => s + e.netAmount, 0),
+        .reduce((s, e) => s + toWs(e.netAmount, e.projectId), 0),
+      totalFees: state.entries.reduce((s, e) => s + toWs(e.feeAmount, e.projectId), 0),
+      netTotal: paidList.reduce((s, e) => s + toWs(e.netAmount, e.projectId), 0),
     };
-  }, [state.entries, ym]);
+  }, [state.entries, ym, projectMap, state.settings.currency, fxRates]);
 
   const pagedPending = useMemo(() => paginate(pending, pendingPage, PAGE_SIZE), [pending, pendingPage]);
   const pagedPaid = useMemo(() => paginate(paid, paidPage, PAGE_SIZE), [paid, paidPage]);

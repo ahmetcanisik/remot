@@ -29,6 +29,7 @@ function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
   if (!schemaMigrationsReady) {
     schemaMigrationsReady = Promise.all([
       sql`ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT ''`,
+      sql`ALTER TABLE platforms ADD COLUMN IF NOT EXISTS currency TEXT`,
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS custom_platforms JSONB NOT NULL DEFAULT '[]'::jsonb`,
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS ai_api_key_enc TEXT NOT NULL DEFAULT ''`,
       sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS workspace_revision BIGINT NOT NULL DEFAULT 1`,
@@ -81,6 +82,7 @@ interface ProjectInput {
   feePercent: number;
   payoutCycle: string;
   color: string;
+  currency?: string;
   portalUrl?: string;
   status: string;
   createdAt: string;
@@ -155,6 +157,7 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
       feePercent: Number(p.fee_percent) || 0,
       payoutCycle: String(p.payout_cycle),
       color: String(p.color),
+      currency: p.currency && VALID_CURRENCIES.has(String(p.currency)) ? String(p.currency) : undefined,
       portalUrl: p.portal_url ? String(p.portal_url) : undefined,
       status: String(p.status),
       createdAt,
@@ -383,6 +386,7 @@ export async function handleWorkspaceRoute(
           ? String(p.payoutCycle)
           : "manual",
         color: VALID_PROJECT_COLORS.has(String(p.color)) ? String(p.color) : "lavender",
+        currency: p.currency && VALID_CURRENCIES.has(String(p.currency)) ? String(p.currency) : undefined,
         portalUrl: toSafeString(p.portalUrl, 400) || undefined,
         status: VALID_PROJECT_STATUS.has(String(p.status)) ? String(p.status) : "active",
         createdAt,
@@ -543,10 +547,10 @@ export async function handleWorkspaceRoute(
         (p) => sql`
           INSERT INTO platforms (
             user_id, id, name, platform, sector, billing_type, default_rate, fee_percent,
-            payout_cycle, color, portal_url, status, created_at, updated_at
+            payout_cycle, color, currency, portal_url, status, created_at, updated_at
           ) VALUES (
             ${auth.sub}, ${p.id}, ${p.name}, ${p.platform}, ${p.sector}, ${p.billingType}, ${p.defaultRate},
-            ${p.feePercent}, ${p.payoutCycle}, ${p.color}, ${p.portalUrl ?? null}, ${p.status},
+            ${p.feePercent}, ${p.payoutCycle}, ${p.color}, ${p.currency ?? null}, ${p.portalUrl ?? null}, ${p.status},
             ${p.createdAt}, ${p.updatedAt}
           )
         `

@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { useApp } from "../store/AppContext";
 import { computeOverviewMetrics, formatCurrency, formatHours } from "../lib/analytics";
+import { convertCurrency } from "../lib/fx";
 import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 
 export function AnalyticsPage() {
-  const { state } = useApp();
+  const { state, fxRates } = useApp();
   const isNordic = state.settings.theme === "nordic";
   const isDark = state.settings.theme === "dark";
 
@@ -14,22 +15,28 @@ export function AnalyticsPage() {
         state.entries,
         state.projects,
         "month",
-        state.settings.monthlyGoal
+        state.settings.monthlyGoal,
+        state.settings.currency,
+        fxRates
       ),
       weekMetrics: computeOverviewMetrics(
         state.entries,
         state.projects,
         "week",
-        state.settings.monthlyGoal
+        state.settings.monthlyGoal,
+        state.settings.currency,
+        fxRates
       ),
       allMetrics: computeOverviewMetrics(
         state.entries,
         state.projects,
         "all",
-        state.settings.monthlyGoal
+        state.settings.monthlyGoal,
+        state.settings.currency,
+        fxRates
       ),
     }),
-    [state.entries, state.projects, state.settings.monthlyGoal]
+    [state.entries, state.projects, state.settings.monthlyGoal, state.settings.currency, fxRates]
   );
 
   // Sector breakdown
@@ -37,9 +44,11 @@ export function AnalyticsPage() {
     const sectorTotals = new Map<string, { net: number; hours: number }>();
     const projectMap = new Map(state.projects.map((p) => [p.id, p]));
     for (const e of state.entries) {
-      const sec = projectMap.get(e.projectId)?.sector ?? "Other";
+      const prj = projectMap.get(e.projectId);
+      const sec = prj?.sector ?? "Other";
+      const converted = convertCurrency(e.netAmount, prj?.currency, state.settings.currency, fxRates);
       const cur = sectorTotals.get(sec) ?? { net: 0, hours: 0 };
-      sectorTotals.set(sec, { net: cur.net + e.netAmount, hours: cur.hours + e.hours });
+      sectorTotals.set(sec, { net: cur.net + converted, hours: cur.hours + e.hours });
     }
     return Array.from(sectorTotals.entries())
       .map(([sector, v]) => ({
@@ -50,7 +59,7 @@ export function AnalyticsPage() {
         pct: allMetrics.totalEarnings > 0 ? Math.round((v.net / allMetrics.totalEarnings) * 100) : 0,
       }))
       .sort((a, b) => b.net - a.net);
-  }, [state.entries, state.projects, allMetrics.totalEarnings]);
+  }, [state.entries, state.projects, state.settings.currency, fxRates, allMetrics.totalEarnings]);
 
   const sortedByRate = useMemo(
     () => allMetrics.breakdown.slice().sort((a, b) => b.effectiveRate - a.effectiveRate),

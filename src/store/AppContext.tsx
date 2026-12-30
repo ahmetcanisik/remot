@@ -12,6 +12,7 @@ import {
   mergeCustomPlatform,
   type ActiveTimer,
   type AppState,
+  type CurrencyCode,
   type ExtractedImportItem,
   type NoteItem,
   type Project,
@@ -25,6 +26,7 @@ import {
 } from "../types";
 import type { ImportResolutionMap } from "../lib/importDuplicates";
 import { mergeWorkspaceStates } from "../lib/workspaceSync";
+import { fetchLiveFxRates, isFxCacheStale, loadCachedFxRates } from "../lib/fx";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
 import { api, WorkspaceConflictError, type WorkspacePayload } from "../lib/api";
 import {
@@ -398,6 +400,10 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
       feePercent: p.feePercent ?? 0,
       payoutCycle: p.payoutCycle ?? "manual",
       color: p.color ?? "lavender",
+      currency:
+        p.currency === "USD" || p.currency === "EUR" || p.currency === "GBP" || p.currency === "TRY"
+          ? p.currency
+          : undefined,
       portalUrl: p.portalUrl,
       status: p.status ?? "active",
       createdAt,
@@ -597,6 +603,9 @@ function toWorkspacePayload(
 interface AppContextValue {
   state: AppState;
   syncStatus: SyncStatus;
+  fxRates: Record<CurrencyCode, number>;
+  fxUpdatedAt: string | null;
+  refreshFxRates: () => Promise<void>;
   addProject: (p: Omit<Project, "id" | "createdAt" | "updatedAt">) => void;
   updateProject: (p: Project) => void;
   deleteProject: (id: string) => void;
@@ -672,6 +681,19 @@ export function AppProvider({
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     cloudSyncEnabled ? "syncing" : "idle"
   );
+  const [fxState, setFxState] = useState(() => loadCachedFxRates());
+
+  const refreshFxRates = useCallback(async () => {
+    const next = await fetchLiveFxRates();
+    if (mountedRef.current) setFxState(next);
+  }, []);
+
+  useEffect(() => {
+    if (isFxCacheStale(fxState.updatedAt)) {
+      void refreshFxRates();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const initialMeta = useMemo(() => loadSyncMeta(storageKey), [storageKey]);
   const stateRef = useRef(state);
@@ -1203,6 +1225,9 @@ export function AppProvider({
     () => ({
       state,
       syncStatus,
+      fxRates: fxState.rates,
+      fxUpdatedAt: fxState.updatedAt,
+      refreshFxRates,
       addProject,
       updateProject,
       deleteProject,
@@ -1236,6 +1261,9 @@ export function AppProvider({
     [
       state,
       syncStatus,
+      fxState.rates,
+      fxState.updatedAt,
+      refreshFxRates,
       addProject,
       updateProject,
       deleteProject,
