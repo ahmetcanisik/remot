@@ -148,6 +148,23 @@ export const SCHEMA_STATEMENTS: string[] = [
     PRIMARY KEY (user_id, id)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_chat_sessions_user_updated ON chat_sessions(user_id, updated_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS recurring_rules (
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    frequency TEXT NOT NULL,
+    next_run_date TEXT NOT NULL,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    project_id TEXT,
+    hours DOUBLE PRECISION,
+    quantity DOUBLE PRECISION,
+    rate DOUBLE PRECISION,
+    priority TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, id)
+  )`,
   `CREATE TABLE IF NOT EXISTS rate_limits (
     bucket TEXT PRIMARY KEY,
     hits INTEGER NOT NULL DEFAULT 0,

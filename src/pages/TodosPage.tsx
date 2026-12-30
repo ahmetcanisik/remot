@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Calendar, Check, CheckSquare, Plus, Trash2 } from "lucide-react";
+import { Calendar, Check, CheckSquare, Plus, Repeat, Trash2 } from "lucide-react";
 import { PROJECT_COLORS, type TodoItem, type TodoPriority } from "../types";
 import { useApp } from "../store/AppContext";
+import { RecurringModal } from "../components/modals/RecurringModal";
 
 interface TodosPageProps {
   searchQuery: string;
@@ -35,6 +36,7 @@ export function TodosPage({ searchQuery }: TodosPageProps) {
   const [filter, setFilter] = useState<"all" | "active" | "completed">("all");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
+  const [recurringOpen, setRecurringOpen] = useState(false);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const projectMap = useMemo(
@@ -125,16 +127,27 @@ export function TodosPage({ searchQuery }: TodosPageProps) {
           </p>
         </div>
 
-        {counts.completed > 0 && (
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             type="button"
-            onClick={clearCompletedTodos}
-            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-danger-bg)] hover:text-[var(--t-danger)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer tabular-nums"
+            onClick={() => setRecurringOpen(true)}
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            Clear Completed ({counts.completed})
+            <Repeat className="h-3.5 w-3.5" />
+            Recurring
           </button>
-        )}
+
+          {counts.completed > 0 && (
+            <button
+              type="button"
+              onClick={clearCompletedTodos}
+              className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-danger-bg)] hover:text-[var(--t-danger)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer tabular-nums"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Clear Completed ({counts.completed})
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Quick Add Card */}
@@ -349,6 +362,12 @@ export function TodosPage({ searchQuery }: TodosPageProps) {
           </div>
         )}
       </div>
+
+      <RecurringModal
+        open={recurringOpen}
+        onClose={() => setRecurringOpen(false)}
+        defaultKind="todo"
+      />
     </div>
   );
 }

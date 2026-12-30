@@ -74,6 +74,25 @@ function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
           PRIMARY KEY (user_id, id)
         )
       `,
+      sql`
+        CREATE TABLE IF NOT EXISTS recurring_rules (
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          id TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          title TEXT NOT NULL,
+          frequency TEXT NOT NULL,
+          next_run_date TEXT NOT NULL,
+          active BOOLEAN NOT NULL DEFAULT TRUE,
+          project_id TEXT,
+          hours DOUBLE PRECISION,
+          quantity DOUBLE PRECISION,
+          rate DOUBLE PRECISION,
+          priority TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (user_id, id)
+        )
+      `,
     ])
       .then(() => undefined)
       .catch((err) => {
@@ -155,13 +174,32 @@ function safeIso(value: unknown, fallbackIso: string): string {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : fallbackIso;
 }
 
+const VALID_RECURRING_FREQS = new Set(["weekly", "biweekly", "monthly"]);
+
+interface RecurringRuleInput {
+  id: string;
+  kind: "entry" | "todo";
+  title: string;
+  frequency: string;
+  nextRunDate: string;
+  active: boolean;
+  projectId?: string;
+  hours?: number;
+  quantity?: number;
+  rate?: number;
+  priority?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) {
-  const [projectRows, entryRows, todoRows, noteRows, chatRows, settingsRows] = await Promise.all([
+  const [projectRows, entryRows, todoRows, noteRows, chatRows, recurringRows, settingsRows] = await Promise.all([
     sql`SELECT * FROM platforms WHERE user_id = ${userId} ORDER BY created_at ASC`,
     sql`SELECT * FROM work_entries WHERE user_id = ${userId} ORDER BY work_date DESC, created_at DESC`,
     sql`SELECT * FROM todos WHERE user_id = ${userId} ORDER BY created_at DESC`,
     sql`SELECT * FROM notes WHERE user_id = ${userId} ORDER BY pinned DESC, updated_at DESC`,
     sql`SELECT * FROM chat_sessions WHERE user_id = ${userId} ORDER BY updated_at DESC`,
+    sql`SELECT * FROM recurring_rules WHERE user_id = ${userId} ORDER BY next_run_date ASC`,
     sql`SELECT * FROM user_settings WHERE user_id = ${userId} LIMIT 1`,
   ]);
 
@@ -260,6 +298,25 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     };
   });
 
+  const recurringRules = (recurringRows as Array<Record<string, unknown>>).map((r) => {
+    const createdAt = new Date(String(r.created_at)).toISOString();
+    return {
+      id: String(r.id),
+      kind: r.kind === "todo" ? ("todo" as const) : ("entry" as const),
+      title: String(r.title),
+      frequency: VALID_RECURRING_FREQS.has(String(r.frequency)) ? String(r.frequency) : "monthly",
+      nextRunDate: String(r.next_run_date),
+      active: Boolean(r.active),
+      projectId: r.project_id ? String(r.project_id) : undefined,
+      hours: r.hours !== null && r.hours !== undefined ? Number(r.hours) : undefined,
+      quantity: r.quantity !== null && r.quantity !== undefined ? Number(r.quantity) : undefined,
+      rate: r.rate !== null && r.rate !== undefined ? Number(r.rate) : undefined,
+      priority: r.priority && VALID_TODO_PRIORITIES.has(String(r.priority)) ? String(r.priority) : undefined,
+      createdAt,
+      updatedAt: r.updated_at ? new Date(String(r.updated_at)).toISOString() : createdAt,
+    };
+  });
+
   const s = (settingsRows as Array<Record<string, unknown>>)[0];
   let activeTimer: Record<string, unknown> | null = null;
   if (s?.active_timer && typeof s.active_timer === "object") {
@@ -316,6 +373,7 @@ async function loadUserWorkspace(sql: ReturnType<typeof getDb>, userId: string) 
     todos,
     notes,
     chatSessions,
+    recurringRules,
     timer: activeTimer,
     timerUpdatedAt,
     settings,
@@ -394,13 +452,15 @@ export async function handleWorkspaceRoute(
     const rawTodos = Array.isArray(body.todos) ? body.todos : [];
     const rawNotes = Array.isArray(body.notes) ? body.notes : [];
     const rawChats = Array.isArray(body.chatSessions) ? body.chatSessions : [];
+    const rawRecurring = Array.isArray(body.recurringRules) ? body.recurringRules : [];
 
     if (
       rawProjects.length > 200 ||
       rawEntries.length > 5000 ||
       rawTodos.length > 1000 ||
       rawNotes.length > 1000 ||
-      rawChats.length > 100
+      rawChats.length > 100 ||
+      rawRecurring.length > 200
     ) {
       sendError(res, 400, "Workspace exceeds maximum allowed size.");
       return true;
@@ -560,6 +620,31 @@ export async function handleWorkspaceRoute(
       });
     }
 
+    const recurringRules: RecurringRuleInput[] = [];
+    for (const item of rawRecurring) {
+      if (!item || typeof item !== "object") continue;
+      const r = item as Record<string, unknown>;
+      const id = toSafeString(r.id, 80);
+      const title = toSafeString(r.title, 200);
+      if (!id || !title) continue;
+      const createdAt = safeIso(r.createdAt, nowIso);
+      recurringRules.push({
+        id,
+        kind: r.kind === "todo" ? "todo" : "entry",
+        title,
+        frequency: VALID_RECURRING_FREQS.has(String(r.frequency)) ? String(r.frequency) : "monthly",
+        nextRunDate: toSafeString(r.nextRunDate, 20, nowIso.slice(0, 10)),
+        active: Boolean(r.active),
+        projectId: toSafeString(r.projectId, 80) || undefined,
+        hours: r.hours !== undefined ? Math.max(0, toFiniteNumber(r.hours, 0)) : undefined,
+        quantity: r.quantity !== undefined ? Math.max(1, toFiniteNumber(r.quantity, 1)) : undefined,
+        rate: r.rate !== undefined ? Math.max(0, toFiniteNumber(r.rate, 0)) : undefined,
+        priority: r.priority && VALID_TODO_PRIORITIES.has(String(r.priority)) ? String(r.priority) : undefined,
+        createdAt,
+        updatedAt: safeIso(r.updatedAt, createdAt),
+      });
+    }
+
     const rawSettings =
       body.settings && typeof body.settings === "object"
         ? (body.settings as Record<string, unknown>)
@@ -617,6 +702,7 @@ export async function handleWorkspaceRoute(
       sql`DELETE FROM todos WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM notes WHERE user_id = ${auth.sub}`,
       sql`DELETE FROM chat_sessions WHERE user_id = ${auth.sub}`,
+      sql`DELETE FROM recurring_rules WHERE user_id = ${auth.sub}`,
       ...projects.map(
         (p) => sql`
           INSERT INTO platforms (
@@ -668,6 +754,18 @@ export async function handleWorkspaceRoute(
           ) VALUES (
             ${auth.sub}, ${c.id}, ${c.title}, ${JSON.stringify(c.messages)}::jsonb,
             ${c.createdAt}, ${c.updatedAt}
+          )
+        `
+      ),
+      ...recurringRules.map(
+        (r) => sql`
+          INSERT INTO recurring_rules (
+            user_id, id, kind, title, frequency, next_run_date, active,
+            project_id, hours, quantity, rate, priority, created_at, updated_at
+          ) VALUES (
+            ${auth.sub}, ${r.id}, ${r.kind}, ${r.title}, ${r.frequency}, ${r.nextRunDate}, ${r.active},
+            ${r.projectId ?? null}, ${r.hours ?? null}, ${r.quantity ?? null}, ${r.rate ?? null},
+            ${r.priority ?? null}, ${r.createdAt}, ${r.updatedAt}
           )
         `
       ),

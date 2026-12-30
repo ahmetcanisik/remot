@@ -164,12 +164,31 @@ export interface UserSettings {
   customPlatforms?: string[];
 }
 
+export type RecurringFrequency = "weekly" | "biweekly" | "monthly";
+
+export interface RecurringRule {
+  id: string;
+  kind: "entry" | "todo";
+  title: string;
+  frequency: RecurringFrequency;
+  nextRunDate: string; // YYYY-MM-DD
+  active: boolean;
+  projectId?: string;
+  hours?: number;
+  quantity?: number;
+  rate?: number;
+  priority?: TodoPriority;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppState {
   projects: Project[];
   entries: WorkEntry[];
   todos: TodoItem[];
   notes: NoteItem[];
   chatSessions: ChatSession[];
+  recurringRules: RecurringRule[];
   timer: ActiveTimer | null;
   timerUpdatedAt?: string | null;
   settings: UserSettings;

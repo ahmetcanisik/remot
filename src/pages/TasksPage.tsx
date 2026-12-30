@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowRight, Pencil, Plus, Repeat, Trash2, Upload } from "lucide-react";
 import { PROJECT_COLORS, type WorkEntry, type WorkStatus } from "../types";
 import { useApp } from "../store/AppContext";
 import { formatCurrency } from "../lib/analytics";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
+import { RecurringModal } from "../components/modals/RecurringModal";
 
 const STATUS_META: Record<
   WorkStatus,
@@ -45,6 +46,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
   const [statusFilter, setStatusFilter] = useState<WorkStatus | "all">("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
+  const [recurringOpen, setRecurringOpen] = useState(false);
 
   useEffect(() => {
     setPage(1);
@@ -95,7 +97,15 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setRecurringOpen(true)}
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            <Repeat className="h-3.5 w-3.5" />
+            Recurring
+          </button>
+
           <button
             onClick={onOpenImport}
             className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
@@ -255,6 +265,12 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
           </>
         )}
       </div>
+
+      <RecurringModal
+        open={recurringOpen}
+        onClose={() => setRecurringOpen(false)}
+        defaultKind="entry"
+      />
     </div>
   );
 }

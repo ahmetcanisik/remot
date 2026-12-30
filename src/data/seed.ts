@@ -309,6 +309,7 @@ export function createEmptyState(): AppState {
     todos: [],
     notes: [],
     chatSessions: [],
+    recurringRules: [],
     timer: null,
     timerUpdatedAt: null,
     settings: {
@@ -456,6 +457,7 @@ export function createSeedState(): AppState {
     todos: [],
     notes: [],
     chatSessions: [],
+    recurringRules: [],
     timer: null,
     timerUpdatedAt: null,
     settings: {

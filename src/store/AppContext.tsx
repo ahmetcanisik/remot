@@ -18,6 +18,7 @@ import {
   type NoteItem,
   type Project,
   type ProjectColor,
+  type RecurringRule,
   type SyncStatus,
   type TodoItem,
   type TodoPriority,
@@ -28,6 +29,7 @@ import {
 import type { ImportResolutionMap } from "../lib/importDuplicates";
 import { mergeWorkspaceStates } from "../lib/workspaceSync";
 import { fetchLiveFxRates, isFxCacheStale, loadCachedFxRates } from "../lib/fx";
+import { processDueRecurringRules } from "../lib/recurring";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
 import { api, WorkspaceConflictError, type WorkspacePayload } from "../lib/api";
 import {
@@ -73,6 +75,13 @@ type Action =
   | { type: "UPSERT_CHAT_SESSION"; payload: ChatSession }
   | { type: "RENAME_CHAT_SESSION"; payload: { id: string; title: string } }
   | { type: "DELETE_CHAT_SESSION"; payload: string }
+  | { type: "ADD_RECURRING_RULE"; payload: Omit<RecurringRule, "id" | "createdAt" | "updatedAt"> }
+  | { type: "TOGGLE_RECURRING_RULE"; payload: string }
+  | { type: "DELETE_RECURRING_RULE"; payload: string }
+  | {
+      type: "APPLY_DUE_RECURRING";
+      payload: { updatedRules: RecurringRule[]; newEntries: WorkEntry[]; newTodos: TodoItem[] };
+    }
   | { type: "START_TIMER"; payload: { projectId: string; title: string; rate: number } }
   | { type: "PAUSE_TIMER" }
   | { type: "RESUME_TIMER" }
@@ -302,6 +311,34 @@ function reducer(state: AppState, action: Action): AppState {
         ...state,
         chatSessions: (state.chatSessions ?? []).filter((s) => s.id !== action.payload),
       };
+    case "ADD_RECURRING_RULE": {
+      const next: RecurringRule = {
+        ...action.payload,
+        id: uid("rec"),
+        createdAt: ts,
+        updatedAt: ts,
+      };
+      return { ...state, recurringRules: [next, ...(state.recurringRules ?? [])] };
+    }
+    case "TOGGLE_RECURRING_RULE":
+      return {
+        ...state,
+        recurringRules: (state.recurringRules ?? []).map((r) =>
+          r.id === action.payload ? { ...r, active: !r.active, updatedAt: ts } : r
+        ),
+      };
+    case "DELETE_RECURRING_RULE":
+      return {
+        ...state,
+        recurringRules: (state.recurringRules ?? []).filter((r) => r.id !== action.payload),
+      };
+    case "APPLY_DUE_RECURRING":
+      return {
+        ...state,
+        recurringRules: action.payload.updatedRules,
+        entries: [...action.payload.newEntries, ...state.entries],
+        todos: [...action.payload.newTodos, ...(state.todos ?? [])],
+      };
     case "START_TIMER": {
       const timer: ActiveTimer = {
         projectId: action.payload.projectId,
@@ -518,6 +555,21 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
       };
     });
 
+  const rawRecurring = Array.isArray(raw.recurringRules) ? raw.recurringRules : [];
+  const recurringRules: RecurringRule[] = rawRecurring
+    .filter((r): r is RecurringRule => Boolean(r && typeof r.id === "string" && typeof r.title === "string"))
+    .map((r) => {
+      const createdAt = r.createdAt ?? new Date().toISOString();
+      return {
+        ...r,
+        kind: r.kind === "todo" ? "todo" : "entry",
+        frequency: r.frequency === "weekly" || r.frequency === "biweekly" ? r.frequency : "monthly",
+        active: Boolean(r.active),
+        createdAt,
+        updatedAt: r.updatedAt ?? createdAt,
+      };
+    });
+
   let timer: ActiveTimer | null = null;
   if (raw.timer && typeof raw.timer === "object") {
     const { platformId: legacyTimerPlatformId, ...restTimer } = raw.timer as ActiveTimer & {
@@ -554,6 +606,7 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
     todos,
     notes,
     chatSessions,
+    recurringRules,
     timer,
     timerUpdatedAt: typeof raw.timerUpdatedAt === "string" ? raw.timerUpdatedAt : null,
     settings: {
@@ -650,6 +703,7 @@ function toWorkspacePayload(
     todos: snapshot.todos ?? [],
     notes: snapshot.notes ?? [],
     chatSessions: snapshot.chatSessions ?? [],
+    recurringRules: snapshot.recurringRules ?? [],
     timer: snapshot.timer,
     timerUpdatedAt: snapshot.timerUpdatedAt ?? null,
     settings: {
@@ -696,6 +750,9 @@ interface AppContextValue {
   upsertChatSession: (session: ChatSession) => void;
   renameChatSession: (id: string, title: string) => void;
   deleteChatSession: (id: string) => void;
+  addRecurringRule: (rule: Omit<RecurringRule, "id" | "createdAt" | "updatedAt">) => void;
+  toggleRecurringRule: (id: string) => void;
+  deleteRecurringRule: (id: string) => void;
   startTimer: (projectId: string, title: string, rate: number) => void;
   pauseTimer: () => void;
   resumeTimer: () => void;
@@ -812,6 +869,7 @@ export function AppProvider({
           todos: remote.todos,
           notes: remote.notes,
           chatSessions: remote.chatSessions,
+          recurringRules: remote.recurringRules,
           timer: remote.timer,
           timerUpdatedAt: remote.timerUpdatedAt ?? null,
           settings: {
@@ -1090,6 +1148,27 @@ export function AppProvider({
     }
   }, [profileName, profileEmail, state.settings.name, state.settings.email]);
 
+  // Run due recurring rules automatically once per mount/hydration
+  useEffect(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const rules = state.recurringRules ?? [];
+    if (rules.length === 0) return;
+    if (!rules.some((r) => r.active && r.nextRunDate <= todayIso)) return;
+    if (cloudSyncEnabled && !hydratedRef.current) return;
+
+    const result = processDueRecurringRules(rules, state.projects, todayIso);
+    if (result.generatedCount > 0) {
+      dispatch({
+        type: "APPLY_DUE_RECURRING",
+        payload: {
+          updatedRules: result.updatedRules,
+          newEntries: result.newEntries,
+          newTodos: result.newTodos,
+        },
+      });
+    }
+  }, [state.recurringRules, state.projects, cloudSyncEnabled]);
+
   const stopAndSaveTimer = useCallback(() => {
     dispatch({ type: "STOP_AND_SAVE_TIMER" });
   }, []);
@@ -1293,6 +1372,19 @@ export function AppProvider({
     (id: string) => dispatch({ type: "DELETE_CHAT_SESSION", payload: id }),
     []
   );
+  const addRecurringRule = useCallback(
+    (rule: Omit<RecurringRule, "id" | "createdAt" | "updatedAt">) =>
+      dispatch({ type: "ADD_RECURRING_RULE", payload: rule }),
+    []
+  );
+  const toggleRecurringRule = useCallback(
+    (id: string) => dispatch({ type: "TOGGLE_RECURRING_RULE", payload: id }),
+    []
+  );
+  const deleteRecurringRule = useCallback(
+    (id: string) => dispatch({ type: "DELETE_RECURRING_RULE", payload: id }),
+    []
+  );
   const startTimer = useCallback(
     (projectId: string, title: string, rate: number) =>
       dispatch({ type: "START_TIMER", payload: { projectId, title, rate } }),
@@ -1347,6 +1439,9 @@ export function AppProvider({
       upsertChatSession,
       renameChatSession,
       deleteChatSession,
+      addRecurringRule,
+      toggleRecurringRule,
+      deleteRecurringRule,
       startTimer,
       pauseTimer,
       resumeTimer,
@@ -1387,6 +1482,9 @@ export function AppProvider({
       upsertChatSession,
       renameChatSession,
       deleteChatSession,
+      addRecurringRule,
+      toggleRecurringRule,
+      deleteRecurringRule,
       startTimer,
       pauseTimer,
       resumeTimer,
