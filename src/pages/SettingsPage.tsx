@@ -37,6 +37,7 @@ import {
 } from "../lib/analytics";
 import { openExternalUrl, RELEASES_URL } from "../lib/updater";
 import { AI_PROVIDERS, getProviderMeta, isAiConfigured } from "../lib/ai";
+import type { SettingsSectionId } from "../lib/globalSearch";
 
 const OTHER_MODEL = "__other__";
 
@@ -60,9 +61,33 @@ const AVATAR_COLOR_KEYS: AvatarColor[] = [
 interface SettingsPageProps {
   onOpenImport: (file?: File) => void;
   onOpenLegal?: (doc: "privacy" | "terms") => void;
+  focusSection?: SettingsSectionId | null;
+  onFocusSectionHandled?: () => void;
 }
 
-export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
+export function SettingsPage({
+  onOpenImport,
+  onOpenLegal,
+  focusSection,
+  onFocusSectionHandled,
+}: SettingsPageProps) {
+  const [highlightedSection, setHighlightedSection] = useState<SettingsSectionId | null>(null);
+
+  useEffect(() => {
+    if (!focusSection) return;
+    const el = document.getElementById(`settings-section-${focusSection}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setHighlightedSection(focusSection);
+      const timer = window.setTimeout(() => setHighlightedSection(null), 1800);
+      onFocusSectionHandled?.();
+      return () => window.clearTimeout(timer);
+    }
+    onFocusSectionHandled?.();
+  }, [focusSection, onFocusSectionHandled]);
+
+  const sectionRing = (id: SettingsSectionId) =>
+    highlightedSection === id ? "ring-2 ring-[var(--t-primary)] transition-shadow" : "";
   const { state, fxRates, fxUpdatedAt, refreshFxRates, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
@@ -359,7 +384,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
 
       {/* Account */}
       {currentUser && (
-        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+        <div
+          id="settings-section-profile"
+          className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("profile")}`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Account</h2>
@@ -456,7 +484,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       )}
 
       {/* Goals & Currency */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-goals"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("goals")}`}
+      >
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Goals & Currency</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <label className="flex flex-col gap-1.5">
@@ -534,7 +565,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
 
       {/* Security (Authenticated Only) */}
       {currentUser && (
-        <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-3">
+        <div
+          id="settings-section-security"
+          className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-3 ${sectionRing("security")}`}
+        >
           <div className="flex items-center gap-2">
             <Shield className="h-4 w-4 text-[var(--t-primary)]" />
             <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Security</h2>
@@ -774,7 +808,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       )}
 
       {/* Themes */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-theme"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("theme")}`}
+      >
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Themes</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {/* Obsidian Lime */}
@@ -900,7 +937,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       </div>
 
       {/* AI Model */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-ai"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("ai")}`}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-[var(--t-primary)]" />
@@ -1011,7 +1051,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       </div>
 
       {/* App Version & Updates */}
-      <div className="rounded-[24px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-version"
+        className={`rounded-[24px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-6 flex flex-col gap-4 ${sectionRing("version")}`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -1092,7 +1135,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       </div>
 
       {/* Data Management */}
-      <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
+      <div
+        id="settings-section-data"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("data")}`}
+      >
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Data</h2>
         <div className="flex flex-wrap items-center gap-2.5">
           <select
@@ -1179,7 +1225,10 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
 
       {/* Delete Account */}
       {currentUser && (
-        <div className="rounded-[24px] bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-6 flex flex-col gap-3">
+        <div
+          id="settings-section-danger"
+          className={`rounded-[24px] bg-[var(--t-danger-bg)]/60 border border-[var(--t-danger)]/20 p-6 flex flex-col gap-3 ${sectionRing("danger")}`}
+        >
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[15px] font-bold text-[var(--t-danger)]">Delete Account</div>

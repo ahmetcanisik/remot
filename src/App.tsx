@@ -11,6 +11,7 @@ import {
 import { isTauri, openExternalUrl } from "./lib/updater";
 import { applyDocumentTheme } from "./lib/theme";
 import { isAiConfigured, sendAiChat } from "./lib/ai";
+import type { GlobalSearchAction, SettingsSectionId } from "./lib/globalSearch";
 import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -77,9 +78,12 @@ function RemotApp({
   accountId: string;
   onOpenLegal: (doc: LegalDoc) => void;
 }) {
-  const { state, upsertChatSession, renameChatSession, deleteChatSession } = useApp();
+  const { state, upsertChatSession, renameChatSession, deleteChatSession, updateSettings } =
+    useApp();
+  const { lockWorkspace } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
+  const [settingsFocusSection, setSettingsFocusSection] = useState<SettingsSectionId | null>(null);
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -212,6 +216,61 @@ function RemotApp({
     }
   };
 
+  const handleExecuteSearchAction = (action: GlobalSearchAction) => {
+    if (action.type === "tab") {
+      setActiveTab(action.tab);
+      setSearchQuery(action.filterQuery ?? "");
+      return;
+    }
+    if (action.type === "settings") {
+      setSettingsFocusSection(action.sectionId);
+      setActiveTab("settings");
+      setSearchQuery("");
+      return;
+    }
+    if (action.type === "chat") {
+      setActiveChatId(action.sessionId);
+      setChatError(null);
+      setActiveTab("chat");
+      setSearchQuery("");
+      return;
+    }
+    setSearchQuery("");
+    switch (action.featureId) {
+      case "quick_log":
+        setEditingEntry(null);
+        setLogModalOpen(true);
+        break;
+      case "ai_import":
+        openImport();
+        break;
+      case "start_timer":
+      case "pomodoro":
+        setActiveTab("timer");
+        break;
+      case "lock":
+        lockWorkspace();
+        break;
+      case "check_updates":
+        setSettingsFocusSection("version");
+        setActiveTab("settings");
+        void updater.checkNow(false);
+        break;
+      case "theme_obsidian":
+        updateSettings({ theme: "obsidian" });
+        break;
+      case "theme_nordic":
+        updateSettings({ theme: "nordic" });
+        break;
+      case "theme_nordic_dark":
+        updateSettings({ theme: "nordic-dark" });
+        break;
+      case "theme_dark":
+        updateSettings({ theme: "dark" });
+        break;
+    }
+  };
+
   return (
     <>
       <AppShell
@@ -219,6 +278,7 @@ function RemotApp({
         onSelectTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onExecuteSearchAction={handleExecuteSearchAction}
         onOpenCommandPalette={() => setPaletteOpen(true)}
         update={{
           availableVersion:
@@ -292,7 +352,12 @@ function RemotApp({
             {activeTab === "timer" && <TimerPage />}
             {activeTab === "analytics" && <AnalyticsPage />}
             {activeTab === "settings" && (
-              <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+              <SettingsPage
+                onOpenImport={openImport}
+                onOpenLegal={onOpenLegal}
+                focusSection={settingsFocusSection}
+                onFocusSectionHandled={() => setSettingsFocusSection(null)}
+              />
             )}
           </Suspense>
         )}

@@ -22,13 +22,20 @@ import {
   Settings,
   Square,
   Wallet,
+  X,
 } from "lucide-react";
 import type { ActiveTimer, NavTab } from "../../types";
 import { getTimerElapsedMs, useApp } from "../../store/AppContext";
 import { useAuth } from "../../store/AuthContext";
 import { getInitials, getSeenBadgesStorageKey } from "../../lib/auth";
+import {
+  searchWorkspace,
+  type GlobalSearchAction,
+  type GlobalSearchItem,
+} from "../../lib/globalSearch";
 import { AVATAR_COLORS } from "../../types";
 import { RemotLogo } from "../brand/RemotLogo";
+import { GlobalSearchDropdown } from "../ui/GlobalSearchDropdown";
 
 export interface UpdateBannerProps {
   availableVersion?: string | null;
@@ -43,6 +50,7 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onExecuteSearchAction?: (action: GlobalSearchAction) => void;
   onOpenCommandPalette?: () => void;
   children: React.ReactNode;
   update?: UpdateBannerProps;
@@ -244,6 +252,7 @@ export function AppShell({
   onSelectTab,
   searchQuery,
   onSearchChange,
+  onExecuteSearchAction,
   onOpenCommandPalette,
   children,
   update,
@@ -255,8 +264,59 @@ export function AppShell({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const [collapsed, setCollapsed] = useState<boolean>(loadSidebarCollapsed);
   const [seenBadges, setSeenBadges] = useState<SeenBadgeMap>(() => loadSeenBadges(seenBadgesKey));
+
+  const searchResults = useMemo(
+    () => searchWorkspace(state, searchQuery),
+    [state, searchQuery]
+  );
+
+  useEffect(() => {
+    setSearchActiveIndex(0);
+  }, [searchQuery]);
+
+  const handleSelectSearchItem = (item: GlobalSearchItem) => {
+    setSearchFocused(false);
+    setMobileSearchOpen(false);
+    if (onExecuteSearchAction) {
+      onExecuteSearchAction(item.action);
+    } else if (item.action.type === "tab") {
+      handleSelectTab(item.action.tab);
+      onSearchChange(item.action.filterQuery ?? "");
+    } else if (item.action.type === "settings") {
+      handleSelectTab("settings");
+      onSearchChange("");
+    }
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!searchQuery.trim()) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      setSearchFocused(false);
+      setMobileSearchOpen(false);
+      onSearchChange("");
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (searchResults.length > 0) {
+        setSearchActiveIndex((prev) => (prev + 1) % searchResults.length);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (searchResults.length > 0) {
+        setSearchActiveIndex((prev) => (prev - 1 + searchResults.length) % searchResults.length);
+      }
+    } else if (e.key === "Enter") {
+      const target = searchResults[searchActiveIndex];
+      if (target) {
+        e.preventDefault();
+        handleSelectSearchItem(target);
+      }
+    }
+  };
 
   useEffect(() => {
     setSeenBadges(loadSeenBadges(seenBadgesKey));
@@ -645,18 +705,50 @@ export function AppShell({
       </header>
 
       {mobileSearchOpen && (
-        <div className="md:hidden bg-[var(--t-shell)] px-4 pb-3">
+        <div className="md:hidden bg-[var(--t-shell)] px-4 pb-3 border-b border-[var(--t-shell-border)] relative z-30">
           <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2">
-            <Search className="h-4 w-4 text-[var(--t-muted)]" />
+            <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search..."
+              onKeyDown={handleSearchKeyDown}
+              onFocus={() => setSearchFocused(true)}
+              placeholder="Search notes, tasks, settings..."
               autoFocus
               className="w-full text-sm text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
             />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange("")}
+                aria-label="Clear search"
+                className="h-6 w-6 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileSearchOpen(false);
+                setSearchFocused(false);
+              }}
+              className="text-[11px] font-semibold text-[var(--t-muted)] shrink-0"
+            >
+              Done
+            </button>
           </div>
+          {searchQuery.trim().length > 0 && (
+            <GlobalSearchDropdown
+              query={searchQuery}
+              results={searchResults}
+              activeIndex={searchActiveIndex}
+              onHoverIndex={setSearchActiveIndex}
+              onSelect={handleSelectSearchItem}
+              isMobile
+            />
+          )}
         </div>
       )}
 
@@ -712,20 +804,46 @@ export function AppShell({
                 <span className="font-mono">⌘K</span>
               </button>
             )}
-            <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => {
-                  onSearchChange(e.target.value);
-                  if (activeTab === "overview" && e.target.value.trim()) {
-                    handleSelectTab("tasks");
-                  }
-                }}
-                placeholder="Search..."
-                className="w-full text-[13px] font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
-              />
+            <div className="relative">
+              <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] focus-within:border-[var(--t-primary)] px-4 py-2 w-[230px] lg:w-[290px] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors">
+                <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => {
+                    onSearchChange(e.target.value);
+                    setSearchFocused(true);
+                  }}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setSearchFocused(false)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="Search notes, tasks, settings..."
+                  aria-label="Global search"
+                  className="w-full text-[13px] font-medium text-[var(--t-ink)] placeholder:text-[var(--t-muted)] outline-none bg-transparent"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      onSearchChange("");
+                    }}
+                    aria-label="Clear search"
+                    className="h-5 w-5 rounded-full hover:bg-[var(--t-surface-hover)] flex items-center justify-center text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer shrink-0"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+              {searchFocused && searchQuery.trim().length > 0 && (
+                <GlobalSearchDropdown
+                  query={searchQuery}
+                  results={searchResults}
+                  activeIndex={searchActiveIndex}
+                  onHoverIndex={setSearchActiveIndex}
+                  onSelect={handleSelectSearchItem}
+                />
+              )}
             </div>
 
             <div className="relative">
