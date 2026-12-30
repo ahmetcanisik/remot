@@ -98,7 +98,7 @@ npm run version:set -- X.Y.Z
 
 ## 6. Repository Conventions
 
-- **Branches:** Active work happens on `dev`. Releases merge `dev` -> `main` (which immediately triggers `.github/workflows/release.yml`). Record completed milestones in `docs/progress.md`.
+- **Branches:** Latest changes always live on `dev`, and `origin/dev` must be kept up to date after completed work. `main` is strictly for releases: merge verified `dev` -> `main`, push `origin main` (triggers `.github/workflows/release.yml`), and immediately `git checkout dev`. Record completed milestones in `docs/progress.md`.
 - **TypeScript:** Respect `strict`, `noUnusedLocals`, `noUnusedParameters`, and `noFallthroughCasesInSwitch` (`tsconfig.json`). Define shared types in `src/types/index.ts`. `__APP_VERSION__` is injected by Vite `define` and declared in `src/vite-env.d.ts`.
 - **React & State:** Use functional components with named exports (`App.tsx` default-exports). Name pages `*Page.tsx` and modals `*Modal.tsx`. Context hooks (`useApp`, `useUpdater`) throw if rendered outside their provider.
 - **Rust:** Keep app bootstrap in `remot_lib::run()` (`#[cfg_attr(mobile, tauri::mobile_entry_point)]`) called from `src-tauri/src/main.rs`. Return `Result<T, String>` (or a serializable error type) from any future IPC command—avoid `unwrap()` in runtime handlers.
@@ -112,6 +112,7 @@ npm run version:set -- X.Y.Z
 - Never leave fabricated mock/debug data in production flows outside `src/data/seed.ts`.
 - Never commit secrets, `*.key`, `*.jks`, `*.keystore`, `.env.local`, or `.vercel/`.
 - Never push directly to `main` or skip `dev` verification (pushes to `main` publish production releases).
+- Never commit directly to `main`, force-push `dev`/`main`, or leave the workspace checked out on `main` after a release.
 
 ## 8. Agent Execution & Verification Protocol
 
