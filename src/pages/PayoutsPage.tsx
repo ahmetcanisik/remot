@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
-import { Calendar, CheckCircle2, Download, Upload } from "lucide-react";
+import { Calendar, CheckCircle2, Download, FileText, Upload } from "lucide-react";
 import { useApp } from "../store/AppContext";
 import { downloadTextFile, entriesToCsv, formatCurrency } from "../lib/analytics";
 import { convertCurrency } from "../lib/fx";
 import { buildPayoutCalendar } from "../lib/forecast";
 import { PROJECT_COLORS } from "../types";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
+import { InvoiceModal } from "../components/modals/InvoiceModal";
 
 interface PayoutsPageProps {
   onOpenImport: () => void;
@@ -15,6 +16,7 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
   const { state, fxRates, setEntryStatus } = useApp();
   const [pendingPage, setPendingPage] = useState(1);
   const [paidPage, setPaidPage] = useState(1);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
   const projectMap = useMemo(
     () => new Map(state.projects.map((p) => [p.id, p])),
     [state.projects]
@@ -70,7 +72,15 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setInvoiceOpen(true)}
+            className="btn-primary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-4 py-2 text-xs font-semibold text-[var(--t-primary-ink)] cursor-pointer"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Create Invoice
+          </button>
+
           <button
             onClick={onOpenImport}
             className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
@@ -266,6 +276,8 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
           </>
         )}
       </div>
+
+      <InvoiceModal open={invoiceOpen} onClose={() => setInvoiceOpen(false)} />
     </div>
   );
 }
