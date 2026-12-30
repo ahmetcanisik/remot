@@ -1,14 +1,15 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef, useState } from "react";
-import type {
-  ActiveTimer,
-  AppState,
-  ExtractedImportItem,
-  Project,
-  ProjectColor,
-  SyncStatus,
-  UserSettings,
-  WorkEntry,
-  WorkStatus,
+import {
+  mergeCustomPlatform,
+  type ActiveTimer,
+  type AppState,
+  type ExtractedImportItem,
+  type Project,
+  type ProjectColor,
+  type SyncStatus,
+  type UserSettings,
+  type WorkEntry,
+  type WorkStatus,
 } from "../types";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
 import { api } from "../lib/api";
@@ -68,11 +69,30 @@ function reducer(state: AppState, action: Action): AppState {
         id: uid("prj"),
         createdAt: new Date().toISOString(),
       };
-      return { ...state, projects: [...state.projects, next] };
+      const customPlatforms = mergeCustomPlatform(state.settings.customPlatforms, next.platform);
+      return {
+        ...state,
+        projects: [...state.projects, next],
+        settings:
+          customPlatforms !== state.settings.customPlatforms
+            ? { ...state.settings, customPlatforms }
+            : state.settings,
+      };
     }
     case "UPDATE_PROJECT": {
       const projects = state.projects.map((p) => (p.id === action.payload.id ? action.payload : p));
-      return { ...state, projects };
+      const customPlatforms = mergeCustomPlatform(
+        state.settings.customPlatforms,
+        action.payload.platform
+      );
+      return {
+        ...state,
+        projects,
+        settings:
+          customPlatforms !== state.settings.customPlatforms
+            ? { ...state.settings, customPlatforms }
+            : state.settings,
+      };
     }
     case "DELETE_PROJECT": {
       return {
@@ -168,12 +188,21 @@ function reducer(state: AppState, action: Action): AppState {
       return { ...state, setupCompleted: true };
     case "RESET_SETUP":
       return { ...state, setupCompleted: false };
-    case "IMPORT_EXTRACTED_DATA":
+    case "IMPORT_EXTRACTED_DATA": {
+      let customPlatforms = state.settings.customPlatforms ?? [];
+      for (const p of action.payload.projectsToAdd) {
+        customPlatforms = mergeCustomPlatform(customPlatforms, p.platform);
+      }
       return {
         ...state,
         projects: [...state.projects, ...action.payload.projectsToAdd],
         entries: [...action.payload.entriesToAdd, ...state.entries],
+        settings:
+          customPlatforms !== state.settings.customPlatforms
+            ? { ...state.settings, customPlatforms }
+            : state.settings,
       };
+    }
     case "REPLACE_STATE":
       return action.payload;
     default:
@@ -237,6 +266,18 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
     }
   }
 
+  let customPlatforms: string[] = [];
+  if (Array.isArray(rawSettings.customPlatforms)) {
+    for (const item of rawSettings.customPlatforms) {
+      if (typeof item === "string") {
+        customPlatforms = mergeCustomPlatform(customPlatforms, item);
+      }
+    }
+  }
+  for (const p of projects) {
+    customPlatforms = mergeCustomPlatform(customPlatforms, p.platform);
+  }
+
   return {
     projects,
     entries,
@@ -252,6 +293,7 @@ function normalizeState(raw: LegacyRawState, fallbackSetupCompleted: boolean): A
         ...DEFAULT_AI_SETTINGS,
         ...(rawSettings.ai ?? {}),
       },
+      customPlatforms,
     },
     setupCompleted:
       typeof raw.setupCompleted === "boolean" ? raw.setupCompleted : fallbackSetupCompleted,
@@ -452,6 +494,7 @@ export function AppProvider({
             weeklyHoursGoal: state.settings.weeklyHoursGoal,
             theme: state.settings.theme,
             ai: safeAi,
+            customPlatforms: state.settings.customPlatforms ?? [],
           },
           setupCompleted: state.setupCompleted,
         })

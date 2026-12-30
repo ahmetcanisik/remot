@@ -131,6 +131,7 @@ export interface UserSettings {
   weeklyHoursGoal: number;
   theme: AppTheme;
   ai: AiSettings;
+  customPlatforms?: string[];
 }
 
 export interface AppState {
@@ -163,6 +164,42 @@ export const PLATFORMS: string[] = [
   "Clickworker",
   "Direct Client",
 ];
+
+export function mergeCustomPlatform(
+  existing: string[] | undefined,
+  platform: string
+): string[] {
+  const clean = platform.trim().slice(0, 60);
+  const current = Array.isArray(existing) ? existing.filter(Boolean) : [];
+  if (!clean) return current;
+  const lower = clean.toLowerCase();
+  if (PLATFORMS.some((p) => p.toLowerCase() === lower)) return current;
+  if (current.some((p) => p.toLowerCase() === lower)) return current;
+  return [...current, clean].slice(0, 50);
+}
+
+export function getAvailablePlatforms(
+  projects: Project[],
+  customPlatforms?: string[]
+): string[] {
+  const result: string[] = [];
+  const seen = new Set<string>();
+  const add = (value: string | undefined) => {
+    if (!value) return;
+    const clean = value.trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  };
+  for (const p of PLATFORMS) add(p);
+  if (Array.isArray(customPlatforms)) {
+    for (const p of customPlatforms) add(p);
+  }
+  for (const prj of projects) add(prj.platform);
+  return result;
+}
 
 export const SECTORS: Sector[] = [
   "AI Training",

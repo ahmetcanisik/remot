@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import {
-  PLATFORMS,
   PROJECT_COLORS,
   SECTORS,
+  getAvailablePlatforms,
   type BillingType,
   type PayoutCycle,
   type Project,
@@ -27,8 +27,13 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
   const { state, addProject, updateProject } = useApp();
   const sym = CURRENCY_SYMBOLS[state.settings.currency];
 
+  const availablePlatforms = useMemo(
+    () => getAvailablePlatforms(state.projects, state.settings.customPlatforms),
+    [state.projects, state.settings.customPlatforms]
+  );
+
   const [name, setName] = useState("");
-  const [platformSelect, setPlatformSelect] = useState<string>(PLATFORMS[0]);
+  const [platformSelect, setPlatformSelect] = useState<string>(availablePlatforms[0] ?? "Outlier");
   const [customPlatform, setCustomPlatform] = useState("");
   const [sector, setSector] = useState<Sector>("AI Training");
   const [billingType, setBillingType] = useState<BillingType>("hourly");
@@ -44,8 +49,9 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
     if (editingProject) {
       setName(editingProject.name);
       const plat = editingProject.platform || editingProject.name;
-      if (PLATFORMS.includes(plat)) {
-        setPlatformSelect(plat);
+      const match = availablePlatforms.find((p) => p.toLowerCase() === plat.toLowerCase());
+      if (match) {
+        setPlatformSelect(match);
         setCustomPlatform("");
       } else {
         setPlatformSelect(OTHER_PLATFORM);
@@ -61,7 +67,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
       setStatus(editingProject.status);
     } else {
       setName("");
-      setPlatformSelect(PLATFORMS[0]);
+      setPlatformSelect(availablePlatforms[0] ?? "Outlier");
       setCustomPlatform("");
       setSector("AI Training");
       setBillingType("hourly");
@@ -72,7 +78,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
       setPortalUrl("");
       setStatus("active");
     }
-  }, [open, editingProject]);
+  }, [open, editingProject, availablePlatforms]);
 
   if (!open) return null;
 
@@ -138,7 +144,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
                 onChange={(e) => setPlatformSelect(e.target.value)}
                 className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
-                {PLATFORMS.map((p) => (
+                {availablePlatforms.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>

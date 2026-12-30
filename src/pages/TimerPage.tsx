@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Pause, Play, Square, Trash2 } from "lucide-react";
 import { getTimerElapsedMs, useApp } from "../store/AppContext";
 import { CURRENCY_SYMBOLS, formatCurrency, formatStopwatch } from "../lib/analytics";
+import { PROJECT_COLORS } from "../types";
+import { ThemedSelect } from "../components/ui/ThemedSelect";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
 
 export function TimerPage() {
@@ -104,30 +106,29 @@ export function TimerPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <select
+          <ThemedSelect
+            variant="hero"
+            ariaLabel="Select project"
             value={activeProjectId}
-            onChange={(e) => {
-              const p = projectMap.get(e.target.value);
+            placeholder="Select project..."
+            onChange={(nextId) => {
+              const p = projectMap.get(nextId);
               if (state.timer) {
                 updateTimerMeta({
-                  projectId: e.target.value,
+                  projectId: nextId,
                   rate: p ? p.defaultRate : state.timer.rate,
                 });
               } else {
-                setDraftProjectId(e.target.value);
+                setDraftProjectId(nextId);
                 if (p) setDraftRate(String(p.defaultRate));
               }
             }}
-            className={`rounded-2xl bg-[var(--t-hero-control)] border px-4 py-3 text-sm font-medium text-[var(--t-hero-ink)] outline-none focus:border-[var(--t-hero-accent)] ${
-              isNordic ? "border-[#E4E9EE]" : "border-white/10"
-            }`}
-          >
-            {state.projects.map((p) => (
-              <option key={p.id} value={p.id} className="bg-[var(--t-surface)] text-[var(--t-ink)]">
-                {p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name}
-              </option>
-            ))}
-          </select>
+            options={state.projects.map((p) => ({
+              value: p.id,
+              label: p.platform && p.platform !== p.name ? `${p.name} (${p.platform})` : p.name,
+              dotColor: (PROJECT_COLORS[p.color] ?? PROJECT_COLORS.lavender).hex,
+            }))}
+          />
 
           <input
             type="text"

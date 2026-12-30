@@ -20,20 +20,21 @@ import {
   toSafeString,
 } from "../validation.js";
 
-let platformColumnReady: Promise<void> | null = null;
+let schemaMigrationsReady: Promise<void> | null = null;
 
-function ensurePlatformColumn(sql: ReturnType<typeof getDb>): Promise<void> {
-  if (!platformColumnReady) {
-    platformColumnReady = sql`
-      ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT ''
-    `
+function ensureWorkspaceColumns(sql: ReturnType<typeof getDb>): Promise<void> {
+  if (!schemaMigrationsReady) {
+    schemaMigrationsReady = Promise.all([
+      sql`ALTER TABLE platforms ADD COLUMN IF NOT EXISTS platform TEXT NOT NULL DEFAULT ''`,
+      sql`ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS custom_platforms JSONB NOT NULL DEFAULT '[]'::jsonb`,
+    ])
       .then(() => undefined)
       .catch((err) => {
-        platformColumnReady = null;
+        schemaMigrationsReady = null;
         throw err;
       });
   }
-  return platformColumnReady;
+  return schemaMigrationsReady;
 }
 
 interface ProjectInput {
@@ -81,7 +82,7 @@ export async function handleWorkspaceRoute(
   if (!(await enforceActiveSession(auth, res))) return true;
 
   const sql = getDb();
-  await ensurePlatformColumn(sql);
+  await ensureWorkspaceColumns(sql);
 
   // GET /api/v1/workspace
   if (method === "GET") {
@@ -137,6 +138,14 @@ export async function handleWorkspaceRoute(
       };
     }
 
+    const rawCustomPlatforms = s?.custom_platforms;
+    const customPlatforms: string[] = Array.isArray(rawCustomPlatforms)
+      ? rawCustomPlatforms
+          .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 60))
+          .slice(0, 50)
+      : [];
+
     const settings = {
       currency: s ? String(s.currency) : "USD",
       monthlyGoal: s ? Number(s.monthly_goal) || 3500 : 3500,
@@ -150,6 +159,7 @@ export async function handleWorkspaceRoute(
         apiKey: "", // Intentionally never stored on server
         baseUrl: s ? String(s.ai_base_url ?? "") : "",
       },
+      customPlatforms,
     };
 
     sendJson(res, 200, {
@@ -272,6 +282,20 @@ export async function handleWorkspaceRoute(
     const setupCompleted = Boolean(body.setupCompleted);
     const activeTimerJson =
       body.timer && typeof body.timer === "object" ? JSON.stringify(body.timer) : null;
+    const seenCustom = new Set<string>();
+    const customPlatforms: string[] = [];
+    if (Array.isArray(rawSettings.customPlatforms)) {
+      for (const item of rawSettings.customPlatforms) {
+        const clean = toSafeString(item, 60);
+        if (!clean) continue;
+        const lower = clean.toLowerCase();
+        if (seenCustom.has(lower)) continue;
+        seenCustom.add(lower);
+        customPlatforms.push(clean);
+        if (customPlatforms.length >= 50) break;
+      }
+    }
+    const customPlatformsJson = JSON.stringify(customPlatforms);
 
     // Atomic replacement scoped strictly to auth.sub
     const queries = [
@@ -305,11 +329,11 @@ export async function handleWorkspaceRoute(
         INSERT INTO user_settings (
           user_id, currency, monthly_goal, weekly_hours_goal, theme,
           ai_provider, ai_model, ai_custom_model, ai_use_custom_model, ai_base_url,
-          setup_completed, active_timer, updated_at
+          setup_completed, active_timer, custom_platforms, updated_at
         ) VALUES (
           ${auth.sub}, ${currency}, ${monthlyGoal}, ${weeklyHoursGoal}, ${theme},
           ${aiProvider}, ${aiModel}, ${aiCustomModel}, ${aiUseCustomModel}, ${aiBaseUrl},
-          ${setupCompleted}, ${activeTimerJson}::jsonb, NOW()
+          ${setupCompleted}, ${activeTimerJson}::jsonb, ${customPlatformsJson}::jsonb, NOW()
         )
         ON CONFLICT (user_id) DO UPDATE SET
           currency = EXCLUDED.currency,
@@ -323,6 +347,7 @@ export async function handleWorkspaceRoute(
           ai_base_url = EXCLUDED.ai_base_url,
           setup_completed = EXCLUDED.setup_completed,
           active_timer = EXCLUDED.active_timer,
+          custom_platforms = EXCLUDED.custom_platforms,
           updated_at = NOW()
       `,
     ];

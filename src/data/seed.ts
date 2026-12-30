@@ -315,6 +315,7 @@ export function createEmptyState(): AppState {
       weeklyHoursGoal: 32,
       theme: "obsidian",
       ai: { ...DEFAULT_AI_SETTINGS },
+      customPlatforms: [],
     },
     setupCompleted: false,
   };
@@ -456,6 +457,7 @@ export function createSeedState(): AppState {
       weeklyHoursGoal: 32,
       theme: "obsidian",
       ai: { ...DEFAULT_AI_SETTINGS },
+      customPlatforms: [],
     },
     setupCompleted: true,
   };

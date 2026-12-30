@@ -98,8 +98,10 @@ export const SCHEMA_STATEMENTS: string[] = [
     ai_base_url TEXT NOT NULL DEFAULT '',
     setup_completed BOOLEAN NOT NULL DEFAULT FALSE,
     active_timer JSONB,
+    custom_platforms JSONB NOT NULL DEFAULT '[]'::jsonb,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
   )`,
+  `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS custom_platforms JSONB NOT NULL DEFAULT '[]'::jsonb`,
   `CREATE TABLE IF NOT EXISTS rate_limits (
     bucket TEXT PRIMARY KEY,
     hits INTEGER NOT NULL DEFAULT 0,

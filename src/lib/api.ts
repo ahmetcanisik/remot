@@ -40,6 +40,7 @@ export interface WorkspacePayload {
     weeklyHoursGoal: number;
     theme: AppState["settings"]["theme"];
     ai: Omit<AppState["settings"]["ai"], "apiKey"> & { apiKey?: string };
+    customPlatforms?: string[];
   };
   setupCompleted: boolean;
   updatedAt?: string | null;

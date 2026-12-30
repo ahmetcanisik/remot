@@ -329,37 +329,46 @@ export function AppShell({
       >
         <div className="flex flex-col gap-6 min-h-0">
           {/* Brand + Collapse Toggle */}
-          <div
-            className={`flex items-center ${
-              collapsed ? "flex-col gap-3" : "justify-between px-1.5"
-            }`}
-          >
-            <button
-              onClick={() => handleSelectTab("overview")}
-              className="flex items-center gap-2.5 cursor-pointer shrink-0"
-              title="remot"
-            >
-              <RemotLogo theme={state.settings.theme} size={30} />
-              {!collapsed && (
+          {collapsed ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setCollapsed(false)}
+                title="Expand sidebar"
+                aria-label="Expand sidebar"
+                className="group relative h-10 w-10 mx-auto rounded-2xl flex items-center justify-center cursor-pointer focus-visible:outline-none"
+              >
+                <span className="flex items-center justify-center transition-[opacity,transform] duration-200 group-hover:opacity-0 group-hover:scale-90 group-focus-visible:opacity-0 group-focus-visible:scale-90">
+                  <RemotLogo theme={state.settings.theme} size={30} />
+                </span>
+                <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)] opacity-0 scale-90 transition-[opacity,transform] duration-200 group-hover:opacity-100 group-hover:scale-100 group-focus-visible:opacity-100 group-focus-visible:scale-100">
+                  <PanelLeftOpen className="h-[18px] w-[18px]" />
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between px-1.5">
+              <button
+                onClick={() => handleSelectTab("overview")}
+                className="flex items-center gap-2.5 cursor-pointer shrink-0"
+                title="remot"
+              >
+                <RemotLogo theme={state.settings.theme} size={30} />
                 <span className="text-[21px] font-bold tracking-tight text-[var(--t-shell-ink)]">
                   remot
                 </span>
-              )}
-            </button>
+              </button>
 
-            <button
-              onClick={() => setCollapsed((v) => !v)}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="h-8 w-8 rounded-full hover:bg-[var(--t-shell-hover)] flex items-center justify-center text-[var(--t-shell-muted)] hover:text-[var(--t-shell-ink)] transition-colors cursor-pointer shrink-0"
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="h-[17px] w-[17px]" />
-              ) : (
+              <button
+                onClick={() => setCollapsed(true)}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="h-8 w-8 rounded-full hover:bg-[var(--t-shell-hover)] flex items-center justify-center text-[var(--t-shell-muted)] hover:text-[var(--t-shell-ink)] transition-colors cursor-pointer shrink-0"
+              >
                 <PanelLeftClose className="h-[17px] w-[17px]" />
-              )}
-            </button>
-          </div>
+              </button>
+            </div>
+          )}
 
           {/* Nav */}
           <nav className="flex flex-col gap-1 overflow-y-auto no-scrollbar">
