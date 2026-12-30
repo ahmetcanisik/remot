@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
   Check,
   Copy,
   Download,
@@ -24,6 +25,7 @@ import {
 } from "../types";
 import { useApp } from "../store/AppContext";
 import { useAuth } from "../store/AuthContext";
+import { useNotifications } from "../store/NotificationContext";
 import { useUpdater } from "../store/UpdaterContext";
 import { evaluatePasswordStrength, getInitials } from "../lib/auth";
 import {
@@ -100,6 +102,7 @@ export function SettingsPage({
     deleteAccount,
   } = useAuth();
   const updater = useUpdater();
+  const notifications = useNotifications();
   const fileRef = useRef<HTMLInputElement>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
@@ -1050,6 +1053,79 @@ export function SettingsPage({
         </div>
       </div>
 
+      {/* Notifications */}
+      <div
+        id="settings-section-notifications"
+        className={`rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4 ${sectionRing("notifications")}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-[var(--t-primary)]" />
+            <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Notifications</h2>
+          </div>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+              notifications.systemEnabled && notifications.permission === "granted"
+                ? "bg-[var(--t-success-bg)] text-[var(--t-success)]"
+                : "bg-[var(--t-passive-bg)] text-[var(--t-passive)]"
+            }`}
+          >
+            {notifications.permission === "unsupported"
+              ? "In-App Only"
+              : notifications.permission === "granted"
+              ? notifications.systemEnabled
+                ? "System Active"
+                : "Paused"
+              : notifications.permission === "denied"
+              ? "Blocked"
+              : "Permission Needed"}
+          </span>
+        </div>
+
+        <p className="text-xs font-medium text-[var(--t-muted)]">
+          Receive native OS notifications for updates, Pomodoro alerts, and reminders, plus
+          dismissible top banners when the app is open.
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => notifications.setSystemEnabled(!notifications.systemEnabled)}
+            className={`rounded-full border px-4 py-2 text-xs font-bold cursor-pointer transition-colors ${
+              notifications.systemEnabled
+                ? "border-[var(--t-primary)] bg-[var(--t-accent-soft)] text-[var(--t-accent-soft-ink)]"
+                : "border-[var(--t-border)] bg-[var(--t-surface-subtle)] text-[var(--t-muted)]"
+            }`}
+          >
+            System Alerts: {notifications.systemEnabled ? "On" : "Off"}
+          </button>
+
+          {notifications.permission !== "granted" && notifications.permission !== "unsupported" && (
+            <button
+              type="button"
+              onClick={() => void notifications.enableSystemNotifications()}
+              className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-4 py-2 text-xs font-bold text-[var(--t-primary-ink)] cursor-pointer"
+            >
+              Allow System Notifications
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              notifications.notify({
+                title: "Test Notification",
+                body: "Top in-app banner and OS notification delivery are working.",
+                tone: "info",
+              })
+            }
+            className="rounded-full bg-[var(--t-surface-hover)] hover:bg-[var(--t-border)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            Send Test Alert
+          </button>
+        </div>
+      </div>
+
       {/* App Version & Updates */}
       <div
         id="settings-section-version"
@@ -1072,10 +1148,17 @@ export function SettingsPage({
                 {updater.status === "up_to_date" && "You are on the latest version."}
                 {updater.status === "available" &&
                   updater.updateInfo &&
-                  `v${updater.updateInfo.version} is available.`}
+                  `v${updater.updateInfo.version} is available to download and install in-app.`}
                 {updater.status === "downloading" &&
-                  `Downloading update (${Math.round(updater.progress)}%)...`}
-                {updater.status === "ready" && "Restarting to apply update..."}
+                  (updater.statusMessage ?? `Downloading update (${Math.round(updater.progress)}%)...`)}
+                {updater.status === "permission_required" &&
+                  (updater.statusMessage ??
+                    "Allow 'Install unknown apps' for remot, then tap Install Update.")}
+                {updater.status === "ready" &&
+                  (updater.platform === "android"
+                    ? updater.statusMessage ??
+                      `v${updater.readyVersion ?? updater.updateInfo?.version ?? ""} downloaded. Confirm install to switch versions.`
+                    : `v${updater.readyVersion ?? updater.updateInfo?.version ?? ""} installed. Restart remot to switch to the new version.`)}
                 {updater.status === "error" && (updater.error ?? "Update check failed.")}
                 {updater.status === "idle" && "Auto-checks run from GitHub Releases."}
               </div>
@@ -1083,7 +1166,7 @@ export function SettingsPage({
           </div>
 
           {updater.platform !== "web" && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => void updater.checkNow(false)}
                 disabled={updater.status === "checking" || updater.status === "downloading"}
@@ -1092,7 +1175,7 @@ export function SettingsPage({
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${updater.status === "checking" ? "animate-spin" : ""}`}
                 />
-                Check Updates
+                {updater.status === "error" ? "Retry" : "Check Updates"}
               </button>
 
               {updater.status === "available" && (
@@ -1101,7 +1184,17 @@ export function SettingsPage({
                   className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  {updater.platform === "android" ? "Download APK" : "Update Now"}
+                  Download & Install
+                </button>
+              )}
+
+              {(updater.status === "ready" || updater.status === "permission_required") && (
+                <button
+                  onClick={() => void updater.restartNow()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 px-5 py-2.5 text-xs font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {updater.platform === "android" ? "Install Update" : "Restart Now"}
                 </button>
               )}
 

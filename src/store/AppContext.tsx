@@ -30,6 +30,7 @@ import {
 import type { ImportResolutionMap } from "../lib/importDuplicates";
 import { mergeWorkspaceStates } from "../lib/workspaceSync";
 import { fetchLiveFxRates, isFxCacheStale, loadCachedFxRates } from "../lib/fx";
+import { dispatchAppNotification } from "./NotificationContext";
 import { processDueRecurringRules } from "../lib/recurring";
 import { applyDocumentTheme, isValidTheme } from "../lib/theme";
 import { createEmptyState, createSeedState, DEFAULT_AI_SETTINGS, PROJECT_PRESETS } from "../data/seed";
@@ -1197,6 +1198,14 @@ export function AppProvider({
           newEntries: result.newEntries,
           newTodos: result.newTodos,
         },
+      });
+      dispatchAppNotification({
+        title: "Recurring Items Generated",
+        body: `Created ${result.generatedCount} scheduled ${
+          result.generatedCount === 1 ? "item" : "items"
+        }.`,
+        tone: "info",
+        dedupeKey: `recurring-${todayIso}`,
       });
     }
   }, [state.recurringRules, state.projects, cloudSyncEnabled]);

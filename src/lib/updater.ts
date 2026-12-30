@@ -92,7 +92,29 @@ async function fetchLatestManifest(): Promise<UpdateInfo | null> {
   }
 }
 
-export async function checkForAppUpdate(currentVersion: string): Promise<{
+export function isValidUpdateDownloadUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    return (
+      parsed.hostname === "github.com" ||
+      parsed.hostname === "objects.githubusercontent.com" ||
+      parsed.hostname === "release-assets.githubusercontent.com"
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function relaunchApp(): Promise<void> {
+  const { relaunch } = await import("@tauri-apps/plugin-process");
+  await relaunch();
+}
+
+export async function checkForAppUpdate(
+  currentVersion: string,
+  options?: { throwOnError?: boolean }
+): Promise<{
   available: boolean;
   update: UpdateInfo | null;
 }> {
@@ -128,14 +150,13 @@ export async function checkForAppUpdate(currentVersion: string): Promise<{
                 onProgress?.(100);
               }
             });
-            const { relaunch } = await import("@tauri-apps/plugin-process");
-            await relaunch();
           },
         };
         return { available: true, update: info };
       }
       return { available: false, update: null };
-    } catch {
+    } catch (err) {
+      if (options?.throwOnError) throw err;
       return { available: false, update: null };
     }
   }

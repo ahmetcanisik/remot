@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, Pause, Play, RotateCcw, Square, Trash2, Volume2, VolumeX } from "lucide-react";
 import { PROJECT_COLORS, type ActiveTimer, type CurrencyCode } from "../types";
 import { getTimerElapsedMs, useApp } from "../store/AppContext";
+import { useNotifications } from "../store/NotificationContext";
 import { CURRENCY_SYMBOLS, formatCurrency, formatStopwatch } from "../lib/analytics";
 import { ThemedSelect } from "../components/ui/ThemedSelect";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
@@ -104,6 +105,7 @@ export function TimerPage() {
     stopAndSaveTimer,
     discardTimer,
   } = useApp();
+  const { notify } = useNotifications();
 
   const [mode, setMode] = useState<"stopwatch" | "pomodoro">("stopwatch");
   const [draftProjectId, setDraftProjectId] = useState(() => state.projects[0]?.id ?? "");
@@ -146,6 +148,13 @@ export function TimerPage() {
       const gap = now - lastActivityRef.current;
       if (gap >= IDLE_THRESHOLD_MS) {
         setIdleAlertMs(gap);
+        const mins = Math.round(gap / 60_000);
+        notify({
+          title: "Idle Time Detected",
+          body: `Your timer ran while inactive for ~${mins} min. Open Timer to trim or keep it.`,
+          tone: "warning",
+          dedupeKey: "timer-idle",
+        });
       }
       lastActivityRef.current = now;
     };
@@ -175,6 +184,19 @@ export function TimerPage() {
         if (soundEnabled) playChime();
         if (pomoPhase === "focus") {
           setPomoRounds((r) => r + 1);
+          notify({
+            title: "Focus Session Complete",
+            body: "Great work! Time for a short break.",
+            tone: "success",
+            dedupeKey: "pomo-done",
+          });
+        } else {
+          notify({
+            title: "Break Finished",
+            body: "Ready to start your next focus round?",
+            tone: "info",
+            dedupeKey: "pomo-break-done",
+          });
         }
       }
     }, 250);

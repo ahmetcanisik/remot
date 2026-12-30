@@ -622,6 +622,21 @@
   }
 }
 
+@keyframes remot-toast-down {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-down {
+  animation: remot-toast-down 240ms var(--ease-spring) both;
+}
+
 .animate-backdrop-in {
   animation: remot-backdrop-in 180ms ease-out both;
 }
@@ -718,6 +733,7 @@
   .remot-logo-dot,
   .remot-orbit-ring,
   .remot-shimmer-bar,
+  .animate-toast-down,
   .animate-backdrop-in,
   .animate-modal-in,
   .animate-popover-in,

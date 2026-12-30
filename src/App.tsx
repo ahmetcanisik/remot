@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { AuthProvider, useAuth } from "./store/AuthContext";
+import { NotificationProvider } from "./store/NotificationContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
 import {
   getWorkspaceStorageKey,
@@ -22,6 +23,7 @@ import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
 import { CommandPalette } from "./components/ui/CommandPalette";
+import { TopAlertBanner } from "./components/ui/TopAlertBanner";
 
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
@@ -283,12 +285,18 @@ function RemotApp({
         update={{
           availableVersion:
             updater.platform !== "web" &&
-            (updater.status === "available" || updater.status === "downloading")
-              ? updater.updateInfo?.version
+            (updater.status === "available" ||
+              updater.status === "downloading" ||
+              updater.status === "ready" ||
+              updater.status === "permission_required")
+              ? (updater.readyVersion ?? updater.updateInfo?.version ?? null)
               : null,
+          readyVersion: updater.readyVersion,
+          platform: updater.platform,
           progress: updater.progress,
           status: updater.status,
           onInstall: () => void updater.installNow(),
+          onRestart: () => void updater.restartNow(),
           onCheck: () => void updater.checkNow(false),
         }}
       >
@@ -594,9 +602,12 @@ function AppGate() {
 export default function App() {
   return (
     <AuthProvider>
-      <UpdaterProvider>
-        <AppGate />
-      </UpdaterProvider>
+      <NotificationProvider>
+        <UpdaterProvider>
+          <TopAlertBanner />
+          <AppGate />
+        </UpdaterProvider>
+      </NotificationProvider>
     </AuthProvider>
   );
 }
