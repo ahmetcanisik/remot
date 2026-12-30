@@ -597,7 +597,7 @@ export function AppShell({
 
       {/* Mobile Header */}
       <header
-        className={`md:hidden pt-safe bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-30 ${
+        className={`md:hidden pt-safe-header pb-3 bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-4 flex items-center justify-between gap-3 sticky top-0 z-30 ${
           isNordic ? "border-b border-[var(--t-shell-border)]" : ""
         }`}
       >
@@ -836,13 +836,17 @@ export function AppShell({
       {/* Mobile More Drawer */}
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50 animate-backdrop-in"
+          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/55 backdrop-blur-[1px] animate-backdrop-in"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)] animate-drawer-up"
+            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] px-5 pt-3 pb-safe-drawer flex flex-col gap-2 border-t border-[var(--t-shell-border)] shadow-2xl animate-drawer-up"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-[var(--t-shell-muted)]/40" />
+            <div className="px-1 pb-1 text-[11px] font-bold uppercase tracking-wider text-[var(--t-shell-muted)]">
+              More
+            </div>
             {(
               [
                 { id: "projects", label: "Projects", icon: <Layers className="h-4 w-4" /> },
@@ -853,23 +857,31 @@ export function AppShell({
                 { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
                 { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
               ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                onClick={() => {
-                  handleSelectTab(item.id);
-                  setMoreOpen(false);
-                }}
-                className={`flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold ${
-                  activeTab === item.id
-                    ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
-                    : "bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)]"
-                }`}
-              >
-                {item.icon}
-                {item.label}
-              </button>
-            ))}
+            ).map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    handleSelectTab(item.id);
+                    setMoreOpen(false);
+                  }}
+                  className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm font-semibold transition-colors ${
+                    active
+                      ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)] border-transparent"
+                      : "bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)] border-[var(--t-shell-border)]"
+                  }`}
+                >
+                  <span className="flex items-center gap-3">
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </span>
+                  {active && (
+                    <span className="h-2 w-2 rounded-full bg-current" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
       )}

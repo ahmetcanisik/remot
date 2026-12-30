@@ -446,6 +446,12 @@
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
+.pt-safe-header {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+.pb-safe-drawer {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
 
 @keyframes remot-draw {
   0%,
