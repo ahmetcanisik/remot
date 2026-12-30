@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "remot — Quick Timer",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Start, pause, and log your remot timer directly from Outlier, DataAnnotation, Upwork, AppenExperts, or GitHub.",
   "permissions": ["storage"],
   "host_permissions": ["https://remot-app.vercel.app/*"],

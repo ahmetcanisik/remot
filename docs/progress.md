@@ -1,6 +1,6 @@
 # Progress — remot
 
-Remote work & multi-platform earnings tracker (`0.0.1` -> `1.2.0`).
+Remote work & multi-platform earnings tracker (`0.0.1` -> `1.2.1`).
 Active development branch: `dev` | Production release branch: `main`.
 
 ## Milestones
@@ -19,7 +19,17 @@ Active development branch: `dev` | Production release branch: `main`.
 - [ ] **M12 (Planned)** — Transactional email authentication via Resend (6-digit email verification OTP on sign-up, email-based password reset, and optional email OTP / 2FA).
 - [x] **M13 (`v1.2.0`)** — Web SaaS landing page & protected `/dashboard`, revision-checked multi-device sync + encrypted AI key & chat sync, AI Markdown & duplicate guard, Todos, Notes, Expenses, Multi-Currency FX, Tax Reserve, Forecast & Payout Calendar, PDF Invoices, Pomodoro & Idle Detection, Recurring Rules, Command Palette, Linux System Tray, Browser Extension, Vitest suite, and modernized README with banner & screenshots.
 
+- [x] **M14 (`v1.2.1`)** — Classic in-app download/install/restart update flow (Desktop & Android APK), mobile notification panel fix + native OS notifications + top in-app alert banners, Android system bar polarity sync & drawer contrast fix, unified global search (data, tabs, settings, features), and **Nordic Dark** theme.
+
 ## Changelog
+
+### `v1.2.1`
+- Overhauled in-app update system on **Desktop** and **Android**: downloads & installs from inside the app with live progress and applies cleanly on restart (`Restart Now` on Desktop via `relaunch()`, `FileProvider` package installer + `REQUEST_INSTALL_PACKAGES` flow in `MainActivity.kt` on Android).
+- Fixed mobile notification bell bug by unifying Desktop and Mobile onto a single responsive Notification Panel (desktop popover / mobile bottom sheet).
+- Added native OS system notifications (`tauri-plugin-notification` on Desktop, `NotificationCompat` channel + `POST_NOTIFICATIONS` on Android, Web Notification API fallback) alongside animated top in-app alert banners (`TopAlertBanner.tsx`), wired to updates, Pomodoro completions, idle detection, AI imports, and recurring items, plus a **Notifications** section in Settings with a test alert button.
+- Synced Android status bar and navigation bar icon/background polarity dynamically with the active theme via `WindowCompat.getInsetsController` (no activity recreation), fixed safe-area header/drawer padding, and improved mobile More drawer contrast.
+- Replaced passive search with unified live **Global Search** (`src/lib/globalSearch.ts`, `GlobalSearchDropdown.tsx`) on both Desktop and Mobile, indexing Notes, Todos, Tasks, Payouts, Projects, Expenses, AI Chats, Navigation Tabs, Settings sections (with smooth scroll + highlight), and Features/Quick Actions.
+- Added **Nordic Dark** (`nordic-dark`) theme across CSS tokens, `src/lib/theme.ts`, validation, logo, charts, analytics, timer, landing page, setup wizard, settings, and command palette.
 
 ### `v1.2.0`
 - Fixed `TimerPage` project selector contrast in `obsidian` theme with custom accessible `ThemedSelect` (`hero` and `default` variants with color dots and keyboard navigation).

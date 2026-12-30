@@ -1,6 +1,6 @@
 [package]
 name = "remot"
-version = "1.2.0"
+version = "1.2.1"
 description = "Remote work & multi-platform earnings tracker"
 authors = ["ahmetcanisik"]
 edition = "2021"
