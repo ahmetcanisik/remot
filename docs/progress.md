@@ -1,6 +1,6 @@
 # Progress — remot
 
-Remote work & multi-platform earnings tracker (`0.0.1` -> `1.1.0`).
+Remote work & multi-platform earnings tracker (`0.0.1` -> `1.2.0`).
 Active development branch: `dev` | Production release branch: `main`.
 
 ## Milestones
@@ -17,10 +17,11 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
 - [x] **M11 (`v1.1.0`)** — Accounts & Neon Postgres cloud sync, Google OAuth, AI chat/import & history, Dark Mode & Nordic Calm themes, Projects refactor, and refreshed brand/icons.
 - [ ] **M12 (Planned)** — Transactional email authentication via Resend (6-digit email verification OTP on sign-up, email-based password reset, and optional email OTP / 2FA).
+- [x] **M13 (`v1.2.0`)** — Web SaaS landing page & protected `/dashboard`, revision-checked multi-device sync + encrypted AI key & chat sync, AI Markdown & duplicate guard, Todos, Notes, Expenses, Multi-Currency FX, Tax Reserve, Forecast & Payout Calendar, PDF Invoices, Pomodoro & Idle Detection, Recurring Rules, Command Palette, Linux System Tray, Browser Extension, Vitest suite, and modernized README with banner & screenshots.
 
 ## Changelog
 
-### `v1.1.0` (Unreleased Polish on `dev`)
+### `v1.2.0`
 - Fixed `TimerPage` project selector contrast in `obsidian` theme with custom accessible `ThemedSelect` (`hero` and `default` variants with color dots and keyboard navigation).
 - Updated collapsed desktop sidebar to reveal the expand toggle cleanly on hover/focus over the `r.` logo instead of placing a button underneath.
 - Persisted custom platforms added via **Other** permanently in `settings.customPlatforms` (with backwards-compatible Neon Postgres auto-migration in `api/_lib/routes/workspace.ts` and `api/_lib/schema.ts`).

@@ -12,7 +12,7 @@
 
 **A calm, fast, AI-ready workspace to track remote earnings, hours, projects, and payouts across every platform.**
 
-[![Version](https://img.shields.io/badge/version-1.1.0-D4F35E?style=flat-square&labelColor=18181B)](https://github.com/ahmetcanisik/remot/releases/latest)
+[![Version](https://img.shields.io/badge/version-1.2.0-D4F35E?style=flat-square&labelColor=18181B)](https://github.com/ahmetcanisik/remot/releases/latest)
 [![Platforms](https://img.shields.io/badge/platforms-Web%20%7C%20Linux%20%7C%20Android-B8B3F7?style=flat-square&labelColor=18181B)](#download--install)
 [![Stack](https://img.shields.io/badge/stack-React%2019%20%C2%B7%20TypeScript%20%C2%B7%20Tauri%20v2-2F6FED?style=flat-square&labelColor=18181B)](#architecture)
 [![Web App](https://img.shields.io/badge/live-remot--app.vercel.app-18181B?style=flat-square&logo=vercel&logoColor=white)](https://remot-app.vercel.app)
