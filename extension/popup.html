@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>remot Quick Timer</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div class="brand">
+        <span class="logo">r<span class="dot">.</span></span>
+        <span class="wordmark">remot</span>
+      </div>
+      <a id="open-dashboard" href="https://remot-app.vercel.app/dashboard" target="_blank" rel="noopener noreferrer" class="link-btn">
+        Open App ↗
+      </a>
+    </header>
+
+    <main id="auth-view" class="panel hidden">
+      <h1>Sign in</h1>
+      <p class="muted">Sync your timer across web, desktop, and mobile.</p>
+      <form id="login-form" class="stack">
+        <input id="email" type="email" placeholder="you@example.com" required />
+        <input id="password" type="password" placeholder="Password" required />
+        <details class="advanced">
+          <summary>Custom server URL</summary>
+          <input id="api-base" type="url" placeholder="https://remot-app.vercel.app" />
+        </details>
+        <div id="auth-error" class="error hidden"></div>
+        <button type="submit" class="btn-primary">Sign In</button>
+      </form>
+    </main>
+
+    <main id="timer-view" class="panel hidden">
+      <div class="timer-card">
+        <div class="status-row">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-label">Ready</span>
+        </div>
+        <div id="stopwatch" class="stopwatch">00:00:00</div>
+      </div>
+
+      <div class="stack">
+        <select id="project-select" aria-label="Project"></select>
+        <input id="session-title" type="text" placeholder="Session title..." />
+      </div>
+
+      <div id="timer-error" class="error hidden"></div>
+
+      <div class="btn-row">
+        <button id="start-btn" type="button" class="btn-primary">Start</button>
+        <button id="pause-btn" type="button" class="btn-secondary hidden">Pause</button>
+        <button id="resume-btn" type="button" class="btn-primary hidden">Resume</button>
+        <button id="stop-btn" type="button" class="btn-white hidden">Stop &amp; Log</button>
+      </div>
+
+      <div class="footer-row">
+        <span id="sync-note" class="muted small">Synced</span>
+        <button id="logout-btn" type="button" class="text-btn">Sign out</button>
+      </div>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

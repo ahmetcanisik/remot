@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "remot — Quick Timer",
+  "version": "1.1.0",
+  "description": "Start, pause, and log your remot timer directly from Outlier, DataAnnotation, Upwork, AppenExperts, or GitHub.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://remot-app.vercel.app/*"],
+  "icons": {
+    "32": "icons/32.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "remot Quick Timer",
+    "default_icon": {
+      "32": "icons/32.png",
+      "128": "icons/128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://app.outlier.ai/*",
+        "https://app.dataannotation.tech/*",
+        "https://www.upwork.com/*",
+        "https://experts.appen.com/*",
+        "https://github.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "remot-timer@remot-app.vercel.app",
+      "strict_min_version": "109.0"
+    }
+  }
+}
