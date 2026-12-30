@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { ArrowRight, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Pencil, Plus, Repeat, Trash2, Upload } from "lucide-react";
 import { PROJECT_COLORS, type WorkEntry, type WorkStatus } from "../types";
 import { useApp } from "../store/AppContext";
 import { formatCurrency } from "../lib/analytics";
 import { PAGE_SIZE, Pagination, paginate } from "../components/ui/Pagination";
+import { RecurringModal } from "../components/modals/RecurringModal";
 
 const STATUS_META: Record<
   WorkStatus,
@@ -45,38 +46,44 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
   const [statusFilter, setStatusFilter] = useState<WorkStatus | "all">("all");
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
+  const [recurringOpen, setRecurringOpen] = useState(false);
 
   useEffect(() => {
     setPage(1);
   }, [statusFilter, projectFilter, searchQuery]);
 
-  const projectMap = new Map(state.projects.map((p) => [p.id, p]));
+  const projectMap = useMemo(
+    () => new Map(state.projects.map((p) => [p.id, p])),
+    [state.projects]
+  );
 
-  const filtered = state.entries
-    .slice()
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .filter((e) => {
-      if (statusFilter !== "all" && e.status !== statusFilter) return false;
-      if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
-      const q = searchQuery.trim().toLowerCase();
-      if (q) {
-        const prj = projectMap.get(e.projectId);
-        const pName = prj?.name.toLowerCase() ?? "";
-        const pPlatform = prj?.platform.toLowerCase() ?? "";
-        return e.title.toLowerCase().includes(q) || pName.includes(q) || pPlatform.includes(q);
-      }
-      return true;
-    });
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return state.entries
+      .slice()
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .filter((e) => {
+        if (statusFilter !== "all" && e.status !== statusFilter) return false;
+        if (projectFilter !== "all" && e.projectId !== projectFilter) return false;
+        if (q) {
+          const prj = projectMap.get(e.projectId);
+          const pName = prj?.name.toLowerCase() ?? "";
+          const pPlatform = prj?.platform.toLowerCase() ?? "";
+          return e.title.toLowerCase().includes(q) || pName.includes(q) || pPlatform.includes(q);
+        }
+        return true;
+      });
+  }, [state.entries, statusFilter, projectFilter, searchQuery, projectMap]);
 
-  const paged = paginate(filtered, page, PAGE_SIZE);
+  const paged = useMemo(() => paginate(filtered, page, PAGE_SIZE), [filtered, page]);
 
-  const counts = {
-    all: state.entries.length,
-    active: state.entries.filter((e) => e.status === "active").length,
-    review: state.entries.filter((e) => e.status === "review").length,
-    pending_payout: state.entries.filter((e) => e.status === "pending_payout").length,
-    paid: state.entries.filter((e) => e.status === "paid").length,
-  };
+  const counts = useMemo(() => {
+    const c = { all: state.entries.length, active: 0, review: 0, pending_payout: 0, paid: 0 };
+    for (const e of state.entries) {
+      c[e.status] += 1;
+    }
+    return c;
+  }, [state.entries]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -90,10 +97,18 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            onClick={() => setRecurringOpen(true)}
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
+          >
+            <Repeat className="h-3.5 w-3.5" />
+            Recurring
+          </button>
+
           <button
             onClick={onOpenImport}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             Import
@@ -101,7 +116,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
 
           <button
             onClick={onAddLog}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-primary-ink)] cursor-pointer"
+            className="btn-primary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-primary-ink)] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Log Work
@@ -250,6 +265,12 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
           </>
         )}
       </div>
+
+      <RecurringModal
+        open={recurringOpen}
+        onClose={() => setRecurringOpen(false)}
+        defaultKind="entry"
+      />
     </div>
   );
 }

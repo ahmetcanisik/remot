@@ -1,4 +1,5 @@
 import type { CurrencyCode, Project, Timeframe, WorkEntry } from "../types";
+import { convertCurrency, DEFAULT_FX_RATES } from "./fx";
 
 export const CURRENCY_SYMBOLS: Record<CurrencyCode, string> = {
   USD: "$",
@@ -150,15 +151,23 @@ export function computeOverviewMetrics(
   entries: WorkEntry[],
   projects: Project[],
   timeframe: Timeframe,
-  monthlyGoal: number
+  monthlyGoal: number,
+  targetCurrency?: CurrencyCode,
+  fxRates: Record<CurrencyCode, number> = DEFAULT_FX_RATES
 ): OverviewMetrics {
   const projectMap = new Map(projects.map((p) => [p.id, p]));
+  const toTarget = (entry: WorkEntry): number => {
+    if (!targetCurrency) return entry.netAmount;
+    const fromCurrency = projectMap.get(entry.projectId)?.currency ?? targetCurrency;
+    return convertCurrency(entry.netAmount, fromCurrency, targetCurrency, fxRates);
+  };
+
   const currentEntries = filterEntriesByTimeframe(entries, timeframe);
   const { prevStart, prevEnd } = getTimeframeRange(timeframe);
   const prevEntries = filterEntriesInRange(entries, prevStart, prevEnd);
 
-  const totalEarnings = currentEntries.reduce((s, e) => s + e.netAmount, 0);
-  const prevEarnings = prevEntries.reduce((s, e) => s + e.netAmount, 0);
+  const totalEarnings = currentEntries.reduce((s, e) => s + toTarget(e), 0);
+  const prevEarnings = prevEntries.reduce((s, e) => s + toTarget(e), 0);
   const earningsDeltaPct =
     prevEarnings > 0
       ? Math.round(((totalEarnings - prevEarnings) / prevEarnings) * 100)
@@ -170,7 +179,7 @@ export function computeOverviewMetrics(
   const effectiveRate = totalHours > 0 ? totalEarnings / totalHours : 0;
 
   const allHours = entries.reduce((s, e) => s + e.hours, 0);
-  const allNet = entries.reduce((s, e) => s + e.netAmount, 0);
+  const allNet = entries.reduce((s, e) => s + toTarget(e), 0);
   const averageRate = allHours > 0 ? allNet / allHours : 0;
 
   // Project breakdown
@@ -178,7 +187,7 @@ export function computeOverviewMetrics(
   for (const e of currentEntries) {
     const prev = byProject.get(e.projectId) ?? { amount: 0, hours: 0 };
     byProject.set(e.projectId, {
-      amount: prev.amount + e.netAmount,
+      amount: prev.amount + toTarget(e),
       hours: prev.hours + e.hours,
     });
   }
@@ -233,7 +242,7 @@ export function computeOverviewMetrics(
     const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
     const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
     const mEntries = entries.filter((e) => e.date.startsWith(ym));
-    const earn = mEntries.reduce((s, e) => s + e.netAmount, 0);
+    const earn = mEntries.reduce((s, e) => s + toTarget(e), 0);
     const hrs = mEntries.reduce((s, e) => s + e.hours, 0);
     const eff = monthlyGoal > 0 ? Math.min(100, Math.round((earn / monthlyGoal) * 100)) : 0;
     monthlySeries.push({
@@ -256,7 +265,7 @@ export function computeOverviewMetrics(
       const ed = parseLocalDate(e.date);
       return ed >= wStart && ed <= wEnd;
     });
-    const earn = wEntries.reduce((s, e) => s + e.netAmount, 0);
+    const earn = wEntries.reduce((s, e) => s + toTarget(e), 0);
     const hrs = wEntries.reduce((s, e) => s + e.hours, 0);
     const eff = weeklyGoal > 0 ? Math.min(100, Math.round((earn / weeklyGoal) * 100)) : 0;
     weeklySeries.push({

@@ -26,6 +26,7 @@ export type AuthMode = "signin" | "signup" | "recovery";
 interface AuthPageProps {
   initialMode?: AuthMode;
   onOpenLegal?: (doc: "privacy" | "terms") => void;
+  onBackToHome?: () => void;
 }
 
 const AVATAR_COLOR_KEYS: AvatarColor[] = [
@@ -85,7 +86,7 @@ function StrengthMeter({ password }: { password: string }) {
   );
 }
 
-export function AuthPage({ initialMode = "signin", onOpenLegal }: AuthPageProps) {
+export function AuthPage({ initialMode = "signin", onOpenLegal, onBackToHome }: AuthPageProps) {
   const {
     providers,
     googlePending,
@@ -259,7 +260,19 @@ export function AuthPage({ initialMode = "signin", onOpenLegal }: AuthPageProps)
 
   return (
     <div className="min-h-screen bg-[var(--t-canvas)] text-[var(--t-ink)] flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-[440px] flex flex-col gap-3.5">
+      <div className="w-full max-w-[440px] flex flex-col gap-3.5 animate-modal-in">
+        {onBackToHome && (
+          <div className="flex items-center">
+            <button
+              type="button"
+              onClick={onBackToHome}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[var(--t-muted)] hover:text-[var(--t-ink)] hover:bg-[var(--t-surface)] cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to home
+            </button>
+          </div>
+        )}
         <div className="rounded-[28px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 sm:p-8 shadow-sm flex flex-col gap-5">
           {/* Header */}
           <div className="flex flex-col items-center text-center gap-2.5">

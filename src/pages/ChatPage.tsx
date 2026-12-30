@@ -15,6 +15,7 @@ import {
 import type { AiProviderId, ChatMessage, ChatSession } from "../types";
 import { useApp } from "../store/AppContext";
 import { AI_PROVIDERS, getEffectiveModel, getProviderMeta, isAiConfigured } from "../lib/ai";
+import { MarkdownMessage } from "../components/ai/MarkdownMessage";
 
 interface ChatPageProps {
   sessions: ChatSession[];
@@ -374,7 +375,7 @@ export function ChatPage({
         <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-3">
           {/* Thread Card */}
           <div
-            className={`flex-1 min-h-0 overflow-y-auto rounded-[24px] bg-[var(--t-surface)] border transition-colors p-5 flex flex-col gap-3 ${
+            className={`flex-1 min-h-0 overflow-y-auto smooth-scroll rounded-[24px] bg-[var(--t-surface)] border transition-colors p-5 flex flex-col gap-3 ${
               dragOver
                 ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)]"
                 : "border-[var(--t-card-border)]"
@@ -414,13 +415,17 @@ export function ChatPage({
                     className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                   >
                     <div
-                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed ${
                         msg.role === "user"
-                          ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)] font-medium"
+                          ? "bg-[var(--t-primary)] text-[var(--t-primary-ink)] font-medium whitespace-pre-wrap"
                           : "bg-[var(--t-surface-subtle)] border border-[var(--t-border)] text-[var(--t-ink)]"
                       }`}
                     >
-                      {msg.content}
+                      {msg.role === "assistant" ? (
+                        <MarkdownMessage content={msg.content} />
+                      ) : (
+                        msg.content
+                      )}
                     </div>
                   </div>
                 ))}
@@ -491,11 +496,11 @@ export function ChatPage({
       {/* Mobile History Drawer */}
       {mobileDrawerOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex bg-black/50"
+          className="lg:hidden fixed inset-0 z-50 flex bg-black/50 animate-backdrop-in"
           onClick={() => setMobileDrawerOpen(false)}
         >
           <div
-            className="w-[290px] max-w-[85vw] h-full bg-[var(--t-surface)] border-r border-[var(--t-border)] p-4 flex flex-col gap-2"
+            className="w-[290px] max-w-[85vw] h-full bg-[var(--t-surface)] border-r border-[var(--t-border)] p-4 flex flex-col gap-2 animate-drawer-left"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import {
-  PLATFORMS,
   PROJECT_COLORS,
   SECTORS,
+  getAvailablePlatforms,
   type BillingType,
+  type CurrencyCode,
   type PayoutCycle,
   type Project,
   type ProjectColor,
@@ -27,8 +28,13 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
   const { state, addProject, updateProject } = useApp();
   const sym = CURRENCY_SYMBOLS[state.settings.currency];
 
+  const availablePlatforms = useMemo(
+    () => getAvailablePlatforms(state.projects, state.settings.customPlatforms),
+    [state.projects, state.settings.customPlatforms]
+  );
+
   const [name, setName] = useState("");
-  const [platformSelect, setPlatformSelect] = useState<string>(PLATFORMS[0]);
+  const [platformSelect, setPlatformSelect] = useState<string>(availablePlatforms[0] ?? "Outlier");
   const [customPlatform, setCustomPlatform] = useState("");
   const [sector, setSector] = useState<Sector>("AI Training");
   const [billingType, setBillingType] = useState<BillingType>("hourly");
@@ -36,6 +42,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
   const [feePercent, setFeePercent] = useState("0");
   const [payoutCycle, setPayoutCycle] = useState<PayoutCycle>("weekly");
   const [color, setColor] = useState<ProjectColor>("lavender");
+  const [currency, setCurrency] = useState<CurrencyCode | "">("");
   const [portalUrl, setPortalUrl] = useState("");
   const [status, setStatus] = useState<ProjectStatus>("active");
 
@@ -44,8 +51,9 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
     if (editingProject) {
       setName(editingProject.name);
       const plat = editingProject.platform || editingProject.name;
-      if (PLATFORMS.includes(plat)) {
-        setPlatformSelect(plat);
+      const match = availablePlatforms.find((p) => p.toLowerCase() === plat.toLowerCase());
+      if (match) {
+        setPlatformSelect(match);
         setCustomPlatform("");
       } else {
         setPlatformSelect(OTHER_PLATFORM);
@@ -57,11 +65,12 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
       setFeePercent(String(editingProject.feePercent));
       setPayoutCycle(editingProject.payoutCycle);
       setColor(editingProject.color);
+      setCurrency(editingProject.currency ?? "");
       setPortalUrl(editingProject.portalUrl ?? "");
       setStatus(editingProject.status);
     } else {
       setName("");
-      setPlatformSelect(PLATFORMS[0]);
+      setPlatformSelect(availablePlatforms[0] ?? "Outlier");
       setCustomPlatform("");
       setSector("AI Training");
       setBillingType("hourly");
@@ -69,10 +78,11 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
       setFeePercent("0");
       setPayoutCycle("weekly");
       setColor("lavender");
+      setCurrency("");
       setPortalUrl("");
       setStatus("active");
     }
-  }, [open, editingProject]);
+  }, [open, editingProject, availablePlatforms]);
 
   if (!open) return null;
 
@@ -90,6 +100,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
       feePercent: Math.min(99, Math.max(0, Number(feePercent) || 0)),
       payoutCycle,
       color,
+      currency: currency || undefined,
       portalUrl: portalUrl.trim() || undefined,
       status,
     };
@@ -103,8 +114,14 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px] animate-backdrop-in"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl animate-modal-in"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-[var(--t-ink)]">
             {editingProject ? "Edit Project" : "Add Project"}
@@ -138,7 +155,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
                 onChange={(e) => setPlatformSelect(e.target.value)}
                 className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
-                {PLATFORMS.map((p) => (
+                {availablePlatforms.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
@@ -217,13 +234,13 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
             </label>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-[var(--t-muted)]">Payout Cycle</span>
               <select
                 value={payoutCycle}
                 onChange={(e) => setPayoutCycle(e.target.value as PayoutCycle)}
-                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 <option value="weekly">Weekly</option>
                 <option value="biweekly">Biweekly</option>
@@ -234,11 +251,26 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
             </label>
 
             <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Currency</span>
+              <select
+                value={currency}
+                onChange={(e) => setCurrency(e.target.value as CurrencyCode | "")}
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+              >
+                <option value="">Default ({state.settings.currency})</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="GBP">GBP (£)</option>
+                <option value="TRY">TRY (₺)</option>
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-[var(--t-muted)]">Status</span>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ProjectStatus)}
-                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3.5 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] outline-none focus:border-[var(--t-primary)]"
               >
                 <option value="active">Active</option>
                 <option value="paused">Paused</option>
@@ -285,7 +317,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
             </button>
             <button
               type="submit"
-              className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
+              className="btn-primary rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
             >
               {editingProject ? "Save" : "Add"}
             </button>

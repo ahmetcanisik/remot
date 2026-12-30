@@ -63,7 +63,7 @@ interface SettingsPageProps {
 }
 
 export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
-  const { state, updateSettings, importJson, clearAllData } = useApp();
+  const { state, fxRates, fxUpdatedAt, refreshFxRates, updateSettings, importJson, clearAllData } = useApp();
   const {
     currentUser,
     updateProfile,
@@ -472,7 +472,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               <option value="TRY">TRY (₺)</option>
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-[var(--t-muted)]">Monthly Goal</span>
               <input
@@ -499,7 +499,36 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
                 className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
               />
             </label>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-[var(--t-muted)]">Tax Reserve %</span>
+              <input
+                type="number"
+                min="0"
+                max="60"
+                step="0.5"
+                value={state.settings.taxRatePercent ?? 0}
+                onChange={(e) =>
+                  updateSettings({
+                    taxRatePercent: Math.min(60, Math.max(0, Number(e.target.value) || 0)),
+                  })
+                }
+                className="rounded-2xl border border-[var(--t-border)] bg-[var(--t-surface-subtle)] px-3 py-2.5 text-sm font-medium text-[var(--t-ink)] tabular-nums outline-none focus:border-[var(--t-primary)]"
+              />
+            </label>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--t-surface-subtle)] border border-[var(--t-border)] px-3.5 py-2.5 text-xs">
+          <span className="font-medium text-[var(--t-muted)] tabular-nums">
+            Live FX: 1 USD = {fxRates.EUR.toFixed(3)} EUR · {fxRates.GBP.toFixed(3)} GBP · {fxRates.TRY.toFixed(2)} TRY
+            {fxUpdatedAt ? ` · ${new Date(fxUpdatedAt).toLocaleDateString()}` : ""}
+          </span>
+          <button
+            type="button"
+            onClick={() => void refreshFxRates()}
+            className="rounded-full bg-[var(--t-surface)] border border-[var(--t-border)] hover:bg-[var(--t-surface-hover)] px-3 py-1 text-[11px] font-bold text-[var(--t-ink)] cursor-pointer"
+          >
+            Refresh Rates
+          </button>
         </div>
       </div>
 
@@ -945,7 +974,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               </button>
             </div>
             <span className="text-[11px] font-medium text-[var(--t-muted)]">
-              Stored locally on this device only.
+              Encrypted and synced across all your devices.
             </span>
           </label>
         </div>

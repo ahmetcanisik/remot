@@ -1,6 +1,6 @@
 # Progress — remot
 
-Remote work & multi-platform earnings tracker (`0.0.1` -> `1.1.0`).
+Remote work & multi-platform earnings tracker (`0.0.1` -> `1.2.0`).
 Active development branch: `dev` | Production release branch: `main`.
 
 ## Milestones
@@ -16,8 +16,36 @@ Active development branch: `dev` | Production release branch: `main`.
 - [x] **M9 (`v0.8.0`)** — Auto-updater system for Desktop (`tauri-plugin-updater`) & Android (APK manifest checker) + signing keys.
 - [x] **M10 (`v0.9.0` -> `v1.0.0`)** — GitHub Actions release workflow on `main`, Vercel deployment & `v1.0.0` production release.
 - [x] **M11 (`v1.1.0`)** — Accounts & Neon Postgres cloud sync, Google OAuth, AI chat/import & history, Dark Mode & Nordic Calm themes, Projects refactor, and refreshed brand/icons.
+- [ ] **M12 (Planned)** — Transactional email authentication via Resend (6-digit email verification OTP on sign-up, email-based password reset, and optional email OTP / 2FA).
+- [x] **M13 (`v1.2.0`)** — Web SaaS landing page & protected `/dashboard`, revision-checked multi-device sync + encrypted AI key & chat sync, AI Markdown & duplicate guard, Todos, Notes, Expenses, Multi-Currency FX, Tax Reserve, Forecast & Payout Calendar, PDF Invoices, Pomodoro & Idle Detection, Recurring Rules, Command Palette, Linux System Tray, Browser Extension, Vitest suite, and modernized README with banner & screenshots.
 
 ## Changelog
+
+### `v1.2.0`
+- Fixed `TimerPage` project selector contrast in `obsidian` theme with custom accessible `ThemedSelect` (`hero` and `default` variants with color dots and keyboard navigation).
+- Updated collapsed desktop sidebar to reveal the expand toggle cleanly on hover/focus over the `r.` logo instead of placing a button underneath.
+- Persisted custom platforms added via **Other** permanently in `settings.customPlatforms` (with backwards-compatible Neon Postgres auto-migration in `api/_lib/routes/workspace.ts` and `api/_lib/schema.ts`).
+- Performance & scrolling overhaul: isolated live timer re-renders (`SidebarTimerSection`, `MobileTimerPill`, `LiveTimerReadout`), memoized `AppContext`, analytics, `ProjectsPage`, `TasksPage`, `PayoutsPage`, and chart components, lazy-loaded non-critical routes via `React.lazy`, and added sleek themed `.smooth-scroll` scrollbars + CSS containment.
+- Added zero-dependency XSS-safe `MarkdownMessage` renderer for AI Chat (headings, GFM tables, nested lists, blockquotes, inline code, safe links, copyable fenced code blocks).
+- Added AI Import duplicate conflict detection (`src/lib/importDuplicates.ts`) and interactive **Existing Records Detected** alert screen supporting per-row and bulk **Skip**, **Replace**, and **Keep Both** resolutions.
+- Built theme-aware motion & micro-interaction system (`--ease-out-expo`, `--ease-spring`, `.btn-primary`/`.btn-secondary`, modal/popover/drawer/page entrances), `AnimatedNumber` KPI count-ups, staggered chart animations (`BubbleBreakdownChart`, `DotMatrixChart`, `MonthlyAnalysisChart`), and Overview shimmer skeleton loading.
+- Added modern SaaS web landing page at `/` (`LandingPage.tsx`) with live 3-theme switcher, interactive bento preview, and protected `/dashboard`, `/login`, and `/signup` routing (while keeping native Tauri builds launching directly into the app).
+- Generated custom 16:9 `remot` banner (`docs/assets/banner.png`), captured real app screenshots (`landing.png`, `dashboard-obsidian.png`, `dashboard-dark.png`, `dashboard-nordic.png`, `ai-chat.png`, `timer-obsidian.png`), and modernized `README.md`.
+- Upgraded cloud sync to prevent stale-device overwrites: added `workspace_revision` optimistic concurrency (`409` conflict response), lightweight `?sinceRevision=` polling on focus/visibility/online/15s, timestamped `timerUpdatedAt` + 3-way merge engine (`src/lib/workspaceSync.ts`), and AES-256-GCM encrypted `ai_api_key_enc` cloud sync so AI model settings follow the account across devices (with automatic one-time migration of pre-existing local keys).
+- Added synced **Todos** checklist (`src/pages/TodosPage.tsx`, `todos` Postgres table) with priorities (`High`/`Medium`/`Low`), due dates, overdue highlights, project links, inline edit, and clear-completed.
+- Added synced **Notes** Markdown workspace (`src/pages/NotesPage.tsx`, `notes` Postgres table) with split sidebar/editor, Edit/Preview toggle using `MarkdownMessage`, pinning, tags, project links, word/char counters, and responsive mobile drawer.
+- Rewrote `README.md` **Features** section in plain, end-user focused language.
+- Added per-project multi-currency (`USD`/`EUR`/`GBP`/`TRY`) and live FX rate conversion (`src/lib/fx.ts` + `platforms.currency` migration + Settings refresh control).
+- Synced AI Chat history (`chat_sessions` Postgres table) across all devices with 3-way merge and legacy localStorage migration.
+- Added configurable Tax Reserve % estimator (`tax_rate_percent`) with take-home / reserve figures across Analytics, Overview, Payouts, and Settings.
+- Added `Cmd/Ctrl+K` Command Palette (`src/components/ui/CommandPalette.tsx`) and Linux desktop System Tray icon (`tray-icon` feature in `src-tauri/Cargo.toml` + `src-tauri/src/lib.rs`).
+- Added Cushion-style End-of-Month Income Forecast & Upcoming Payout Schedule Calendar (`src/lib/forecast.ts`).
+- Added one-click pure-TS PDF Invoice Generator (`src/lib/invoicePdf.ts`, `src/components/modals/InvoiceModal.tsx`) in Payouts.
+- Added Timer Pomodoro focus mode (25/50m, breaks, Web Audio chime, 1-click log) and 15-minute Idle Detection alert with Trim/Keep actions.
+- Added Recurring Retainers & Recurring Todos (`src/lib/recurring.ts`, `src/components/modals/RecurringModal.tsx`, `recurring_rules` table) with automatic scheduling & month-end clamping.
+- Added Chrome & Firefox MV3 Quick-Timer Browser Extension (`extension/`).
+- Added synced Expense Tracker (`src/pages/ExpensesPage.tsx`, `expenses` table) and True Net Profit & Margin analytics card.
+- Added Vitest unit & integration test suite (`npm test`) covering `workspaceSync`, `importDuplicates`, `analytics`/FX/`forecast`, and `recurring`. (M12 Resend email verification intentionally deferred.)
 
 ### `v1.1.0`
 - Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.

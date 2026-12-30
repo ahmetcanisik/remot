@@ -21,6 +21,14 @@ export class ApiError extends Error {
   }
 }
 
+export class WorkspaceConflictError extends ApiError {
+  workspace: WorkspacePayload;
+  constructor(message: string, workspace: WorkspacePayload) {
+    super(409, message);
+    this.workspace = workspace;
+  }
+}
+
 export interface AuthResponse {
   accessToken: string;
   refreshToken?: string;
@@ -33,16 +41,32 @@ export interface WorkspacePayload {
   projects: AppState["projects"];
   platforms?: AppState["projects"];
   entries: AppState["entries"];
+  todos?: AppState["todos"];
+  notes?: AppState["notes"];
+  chatSessions?: AppState["chatSessions"];
+  recurringRules?: AppState["recurringRules"];
+  expenses?: AppState["expenses"];
   timer: AppState["timer"];
+  timerUpdatedAt?: string | null;
   settings: {
     currency: AppState["settings"]["currency"];
     monthlyGoal: number;
     weeklyHoursGoal: number;
+    taxRatePercent?: number;
     theme: AppState["settings"]["theme"];
     ai: Omit<AppState["settings"]["ai"], "apiKey"> & { apiKey?: string };
+    customPlatforms?: string[];
   };
   setupCompleted: boolean;
+  revision?: number;
+  baseRevision?: number;
+  unchanged?: boolean;
   updatedAt?: string | null;
+}
+
+export interface WorkspacePollResponse extends Partial<WorkspacePayload> {
+  unchanged?: boolean;
+  revision?: number;
 }
 
 export function getApiBaseUrl(): string {
@@ -311,11 +335,49 @@ export const api = {
     return res;
   },
 
-  getWorkspace: () => apiRequest<WorkspacePayload>("/api/v1/workspace"),
+  getWorkspace: (sinceRevision?: number) => {
+    const query =
+      typeof sinceRevision === "number" && sinceRevision > 0
+        ? `?sinceRevision=${encodeURIComponent(String(sinceRevision))}`
+        : "";
+    return apiRequest<WorkspacePollResponse>(`/api/v1/workspace${query}`);
+  },
 
-  saveWorkspace: (payload: WorkspacePayload) =>
-    apiRequest<{ ok: boolean; updatedAt: string }>("/api/v1/workspace", {
-      method: "PUT",
-      body: payload,
-    }),
+  saveWorkspace: async (
+    payload: WorkspacePayload
+  ): Promise<{ ok: boolean; revision: number; updatedAt: string }> => {
+    const send = async (retry: boolean): Promise<{ ok: boolean; revision: number; updatedAt: string }> => {
+      const res = await rawFetch("/api/v1/workspace", {
+        method: "PUT",
+        body: payload,
+        accessToken: inMemoryAccessToken,
+      });
+
+      if (res.status === 401 && retry) {
+        const refreshed = await refreshAuthSession();
+        if (refreshed) return send(false);
+      }
+
+      if (res.status === 409) {
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          workspace?: WorkspacePayload;
+        };
+        if (data.workspace) {
+          throw new WorkspaceConflictError(
+            data.error ?? "Workspace has newer changes from another device.",
+            data.workspace
+          );
+        }
+      }
+
+      if (!res.ok) {
+        throw new ApiError(res.status, await parseErrorMessage(res));
+      }
+
+      return (await res.json()) as { ok: boolean; revision: number; updatedAt: string };
+    };
+
+    return send(true);
+  },
 };

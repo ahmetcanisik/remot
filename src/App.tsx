@@ -1,39 +1,65 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { AuthProvider, useAuth } from "./store/AuthContext";
 import { UpdaterProvider, useUpdater } from "./store/UpdaterContext";
 import {
   getWorkspaceStorageKey,
-  loadChatSessions,
   loadLastTheme,
   saveChatSessions,
 } from "./lib/auth";
-import { openExternalUrl } from "./lib/updater";
+import { isTauri, openExternalUrl } from "./lib/updater";
 import { isAiConfigured, sendAiChat } from "./lib/ai";
 import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
 import { OverviewPage } from "./pages/OverviewPage";
-import { ChatPage } from "./pages/ChatPage";
-import { ProjectsPage } from "./pages/ProjectsPage";
-import { TasksPage } from "./pages/TasksPage";
-import { PayoutsPage } from "./pages/PayoutsPage";
-import { TimerPage } from "./pages/TimerPage";
-import { AnalyticsPage } from "./pages/AnalyticsPage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { AuthPage, type AuthMode } from "./pages/AuthPage";
-import { LegalPage, type LegalDoc } from "./pages/LegalPage";
+import type { LegalDoc } from "./pages/LegalPage";
 import { LockScreen } from "./pages/LockScreen";
 import { RecoveryCodeCard } from "./components/auth/RecoveryCodeCard";
 import { QuickLogModal } from "./components/modals/QuickLogModal";
 import { AiImportModal } from "./components/modals/AiImportModal";
-import { SetupWizard } from "./components/setup/SetupWizard";
+import { CommandPalette } from "./components/ui/CommandPalette";
 
-function getLegalDocFromPath(): LegalDoc | null {
-  if (typeof window === "undefined") return null;
-  const path = window.location.pathname.replace(/\/+$/, "");
-  if (path === "/privacy") return "privacy";
-  if (path === "/terms") return "terms";
+const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
+const ProjectsPage = lazy(() => import("./pages/ProjectsPage").then((m) => ({ default: m.ProjectsPage })));
+const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })));
+const TodosPage = lazy(() => import("./pages/TodosPage").then((m) => ({ default: m.TodosPage })));
+const NotesPage = lazy(() => import("./pages/NotesPage").then((m) => ({ default: m.NotesPage })));
+const PayoutsPage = lazy(() => import("./pages/PayoutsPage").then((m) => ({ default: m.PayoutsPage })));
+const ExpensesPage = lazy(() => import("./pages/ExpensesPage").then((m) => ({ default: m.ExpensesPage })));
+const TimerPage = lazy(() => import("./pages/TimerPage").then((m) => ({ default: m.TimerPage })));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })));
+const LegalPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.LegalPage })));
+const SetupWizard = lazy(() =>
+  import("./components/setup/SetupWizard").then((m) => ({ default: m.SetupWizard }))
+);
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage }))
+);
+
+function PageFallback() {
+  return (
+    <div className="flex flex-col gap-4 py-2">
+      <div className="h-9 w-48 rounded-2xl bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse" />
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="h-36 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse" />
+        <div className="h-36 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse" />
+        <div className="h-36 rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] animate-pulse hidden lg:block" />
+      </div>
+    </div>
+  );
+}
+
+function normalizePathname(raw: string): string {
+  const clean = raw.replace(/\/+$/, "");
+  return clean || "/";
+}
+
+function getLegalDocFromPath(pathname: string): LegalDoc | null {
+  if (pathname === "/privacy") return "privacy";
+  if (pathname === "/terms") return "terms";
   return null;
 }
 
@@ -50,19 +76,29 @@ function RemotApp({
   accountId: string;
   onOpenLegal: (doc: LegalDoc) => void;
 }) {
-  const { state } = useApp();
+  const { state, upsertChatSession, renameChatSession, deleteChatSession } = useApp();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
   const [searchQuery, setSearchQuery] = useState("");
   const [logModalOpen, setLogModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<WorkEntry | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importInitialFile, setImportInitialFile] = useState<File | null>(null);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  const [chatSessions, setChatSessions] = useState<ChatSession[]>(() =>
-    loadChatSessions(accountId)
-  );
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const chatSessions = state.chatSessions ?? [];
   const [activeChatId, setActiveChatId] = useState<string | null>(
-    () => loadChatSessions(accountId)[0]?.id ?? null
+    () => (state.chatSessions ?? [])[0]?.id ?? null
   );
   const [loadingChatId, setLoadingChatId] = useState<string | null>(null);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -74,7 +110,11 @@ function RemotApp({
   }, [accountId, chatSessions]);
 
   if (!state.setupCompleted) {
-    return <SetupWizard />;
+    return (
+      <Suspense fallback={<LoadingScreen theme={state.settings.theme} />}>
+        <SetupWizard />
+      </Suspense>
+    );
   }
 
   const activeSession = chatSessions.find((s) => s.id === activeChatId) ?? null;
@@ -97,26 +137,14 @@ function RemotApp({
   };
 
   const handleRenameChat = (id: string, title: string) => {
-    const clean = title.trim().replace(/\s+/g, " ").slice(0, 80);
-    if (!clean) return;
-    setChatSessions((prev) =>
-      prev.map((session) =>
-        session.id === id
-          ? { ...session, title: clean, updatedAt: new Date().toISOString() }
-          : session
-      )
-    );
+    renameChatSession(id, title);
   };
 
   const handleDeleteChat = (id: string) => {
-    setChatSessions((prev) => {
-      const next = prev.filter((session) => session.id !== id);
-      if (activeChatId === id) {
-        setActiveChatId(next[0]?.id ?? null);
-      }
-      return next;
-    });
+    const remaining = chatSessions.filter((session) => session.id !== id);
+    deleteChatSession(id);
     if (activeChatId === id) {
+      setActiveChatId(remaining[0]?.id ?? null);
       setChatError(null);
     }
   };
@@ -144,29 +172,20 @@ function RemotApp({
 
     const existing = chatSessions.find((s) => s.id === activeChatId) ?? null;
     const prevMessages = existing?.messages ?? [];
-    const targetChatId = existing?.id ?? `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const targetChatId =
+      existing?.id ?? `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-    if (existing) {
-      setChatSessions((prev) =>
-        prev
-          .map((session) =>
-            session.id === targetChatId
-              ? { ...session, messages: [...session.messages, userMsg], updatedAt: now }
-              : session
-          )
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      );
-    } else {
-      const nextSession: ChatSession = {
-        id: targetChatId,
-        title: deriveChatTitle(clean),
-        messages: [userMsg],
-        createdAt: now,
-        updatedAt: now,
-      };
-      setChatSessions((prev) => [nextSession, ...prev]);
-      setActiveChatId(targetChatId);
-    }
+    const optimisticSession: ChatSession = existing
+      ? { ...existing, messages: [...existing.messages, userMsg], updatedAt: now }
+      : {
+          id: targetChatId,
+          title: deriveChatTitle(clean),
+          messages: [userMsg],
+          createdAt: now,
+          updatedAt: now,
+        };
+    upsertChatSession(optimisticSession);
+    if (!existing) setActiveChatId(targetChatId);
 
     setLoadingChatId(targetChatId);
     setChatError(null);
@@ -180,15 +199,11 @@ function RemotApp({
         content: reply,
         createdAt: replyTime,
       };
-      setChatSessions((prev) =>
-        prev
-          .map((session) =>
-            session.id === targetChatId
-              ? { ...session, messages: [...session.messages, assistantMsg], updatedAt: replyTime }
-              : session
-          )
-          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      );
+      upsertChatSession({
+        ...optimisticSession,
+        messages: [...optimisticSession.messages, assistantMsg],
+        updatedAt: replyTime,
+      });
     } catch (err) {
       setChatError(err instanceof Error ? err.message : "AI request failed.");
     } finally {
@@ -203,6 +218,7 @@ function RemotApp({
         onSelectTab={setActiveTab}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
+        onOpenCommandPalette={() => setPaletteOpen(true)}
         update={{
           availableVersion:
             updater.platform !== "web" &&
@@ -215,7 +231,7 @@ function RemotApp({
           onCheck: () => void updater.checkNow(false),
         }}
       >
-        {activeTab === "overview" && (
+        {activeTab === "overview" ? (
           <OverviewPage
             chatMessageCount={activeMessages.length}
             chatLoading={isChatLoading}
@@ -230,48 +246,54 @@ function RemotApp({
             onOpenImport={openImport}
             onOpenSettings={() => setActiveTab("settings")}
           />
-        )}
-        {activeTab === "chat" && (
-          <ChatPage
-            sessions={chatSessions}
-            activeChatId={activeChatId}
-            messages={activeMessages}
-            loading={isChatLoading}
-            error={chatError}
-            onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
-            onNewChat={handleNewChat}
-            onSelectChat={handleSelectChat}
-            onRenameChat={handleRenameChat}
-            onDeleteChat={handleDeleteChat}
-            onOpenImport={openImport}
-            onOpenSettings={() => setActiveTab("settings")}
-          />
-        )}
-        {activeTab === "projects" && (
-          <ProjectsPage
-            searchQuery={searchQuery}
-            onOpenExternal={(url) => void openExternalUrl(url)}
-          />
-        )}
-        {activeTab === "tasks" && (
-          <TasksPage
-            searchQuery={searchQuery}
-            onAddLog={() => {
-              setEditingEntry(null);
-              setLogModalOpen(true);
-            }}
-            onEditLog={(entry) => {
-              setEditingEntry(entry);
-              setLogModalOpen(true);
-            }}
-            onOpenImport={() => openImport()}
-          />
-        )}
-        {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
-        {activeTab === "timer" && <TimerPage />}
-        {activeTab === "analytics" && <AnalyticsPage />}
-        {activeTab === "settings" && (
-          <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+        ) : (
+          <Suspense fallback={<PageFallback />}>
+            {activeTab === "chat" && (
+              <ChatPage
+                sessions={chatSessions}
+                activeChatId={activeChatId}
+                messages={activeMessages}
+                loading={isChatLoading}
+                error={chatError}
+                onSendPrompt={(prompt) => void handleSendChat(prompt, false)}
+                onNewChat={handleNewChat}
+                onSelectChat={handleSelectChat}
+                onRenameChat={handleRenameChat}
+                onDeleteChat={handleDeleteChat}
+                onOpenImport={openImport}
+                onOpenSettings={() => setActiveTab("settings")}
+              />
+            )}
+            {activeTab === "projects" && (
+              <ProjectsPage
+                searchQuery={searchQuery}
+                onOpenExternal={(url) => void openExternalUrl(url)}
+              />
+            )}
+            {activeTab === "tasks" && (
+              <TasksPage
+                searchQuery={searchQuery}
+                onAddLog={() => {
+                  setEditingEntry(null);
+                  setLogModalOpen(true);
+                }}
+                onEditLog={(entry) => {
+                  setEditingEntry(entry);
+                  setLogModalOpen(true);
+                }}
+                onOpenImport={() => openImport()}
+              />
+            )}
+            {activeTab === "todos" && <TodosPage searchQuery={searchQuery} />}
+            {activeTab === "notes" && <NotesPage searchQuery={searchQuery} />}
+            {activeTab === "payouts" && <PayoutsPage onOpenImport={() => openImport()} />}
+            {activeTab === "expenses" && <ExpensesPage searchQuery={searchQuery} />}
+            {activeTab === "timer" && <TimerPage />}
+            {activeTab === "analytics" && <AnalyticsPage />}
+            {activeTab === "settings" && (
+              <SettingsPage onOpenImport={openImport} onOpenLegal={onOpenLegal} />
+            )}
+          </Suspense>
         )}
       </AppShell>
 
@@ -293,6 +315,17 @@ function RemotApp({
         }}
         onOpenSettings={() => setActiveTab("settings")}
       />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={setActiveTab}
+        onQuickLog={() => {
+          setEditingEntry(null);
+          setLogModalOpen(true);
+        }}
+        onOpenImport={() => openImport()}
+      />
     </>
   );
 }
@@ -306,19 +339,41 @@ function AppGate() {
     dismissRecoveryCode,
     signOut,
   } = useAuth();
-  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>("signin");
-  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(() => getLegalDocFromPath());
+  const isNative = isTauri();
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window === "undefined" ? "/" : normalizePathname(window.location.pathname)
+  );
+  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>(() =>
+    typeof window !== "undefined" && normalizePathname(window.location.pathname) === "/signup"
+      ? "signup"
+      : "signin"
+  );
+  const hadOAuthCodeRef = useRef<boolean>(
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("oauth_code")
+  );
+  const prevUserRef = useRef<boolean>(Boolean(currentUser));
+  const pendingForgotRef = useRef<boolean>(false);
 
-  const navigateLegal = (doc: LegalDoc | null) => {
-    setLegalDoc(doc);
-    const nextPath = doc ? `/${doc}` : "/";
-    if (window.location.pathname !== nextPath) {
-      window.history.pushState({}, "", nextPath);
+  const navigate = useCallback((to: string, replace = false) => {
+    const nextPath = normalizePathname(to);
+    setPathname(nextPath);
+    if (typeof window !== "undefined" && normalizePathname(window.location.pathname) !== nextPath) {
+      if (replace) window.history.replaceState({}, "", nextPath);
+      else window.history.pushState({}, "", nextPath);
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
-  };
+  }, []);
+
+  const navigateLegal = useCallback(
+    (doc: LegalDoc | null) => {
+      if (doc) navigate(`/${doc}`);
+      else navigate(currentUser ? "/dashboard" : "/", false);
+    },
+    [navigate, currentUser]
+  );
 
   useEffect(() => {
-    const onPopState = () => setLegalDoc(getLegalDocFromPath());
+    const onPopState = () => setPathname(normalizePathname(window.location.pathname));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -335,20 +390,95 @@ function AppGate() {
     }
   }, []);
 
+  // Web route synchronization & auth guards
   useEffect(() => {
-    if (currentUser && authInitialMode !== "signin") {
+    if (bootstrapping) return;
+
+    const wasAuthed = prevUserRef.current;
+    const isAuthed = Boolean(currentUser);
+    prevUserRef.current = isAuthed;
+
+    if (isAuthed && authInitialMode !== "signin") {
       setAuthInitialMode("signin");
     }
-  }, [currentUser, authInitialMode]);
+
+    if (isNative) return;
+
+    const isLegal = pathname === "/privacy" || pathname === "/terms";
+    if (isLegal) return;
+
+    // Google OAuth callback landed on /?oauth_code=... -> redirect to /dashboard once signed in
+    if (hadOAuthCodeRef.current && isAuthed) {
+      hadOAuthCodeRef.current = false;
+      navigate("/dashboard", true);
+      return;
+    }
+
+    // Signed out while authenticated (logout or lock-screen forgot password)
+    if (wasAuthed && !isAuthed) {
+      if (pendingForgotRef.current) {
+        pendingForgotRef.current = false;
+        setAuthInitialMode("recovery");
+        navigate("/login", true);
+      } else {
+        navigate("/", true);
+      }
+      return;
+    }
+
+    // Authenticated user on /login or /signup -> /dashboard
+    if (isAuthed && (pathname === "/login" || pathname === "/signup")) {
+      navigate("/dashboard", true);
+      return;
+    }
+
+    // Unauthenticated user attempting /dashboard -> /login
+    if (!isAuthed && pathname.startsWith("/dashboard")) {
+      setAuthInitialMode("signin");
+      navigate("/login", true);
+      return;
+    }
+
+    // Unknown paths
+    const isKnown =
+      pathname === "/" ||
+      pathname === "/login" ||
+      pathname === "/signup" ||
+      pathname.startsWith("/dashboard");
+    if (!isKnown) {
+      navigate(isAuthed ? "/dashboard" : "/", true);
+    }
+  }, [bootstrapping, currentUser, pathname, isNative, authInitialMode, navigate]);
+
+  const legalDoc = getLegalDocFromPath(pathname);
 
   // Public legal pages must render without authentication (for OAuth verification & users)
   if (legalDoc) {
     return (
-      <LegalPage
-        doc={legalDoc}
-        onBack={() => navigateLegal(null)}
-        onSwitchDoc={(doc) => navigateLegal(doc)}
-      />
+      <Suspense fallback={<LoadingScreen theme={loadLastTheme()} />}>
+        <LegalPage
+          doc={legalDoc}
+          onBack={() => navigateLegal(null)}
+          onSwitchDoc={(doc) => navigateLegal(doc)}
+        />
+      </Suspense>
+    );
+  }
+
+  // Web Landing Page at "/" (wait with splash only while completing Google OAuth callback)
+  if (!isNative && pathname === "/" && !(hadOAuthCodeRef.current && bootstrapping)) {
+    return (
+      <Suspense fallback={<LoadingScreen theme={loadLastTheme()} />}>
+        <LandingPage
+          isAuthenticated={Boolean(currentUser)}
+          onNavigateAuth={(mode) => {
+            setAuthInitialMode(mode);
+            navigate(mode === "signup" ? "/signup" : "/login");
+          }}
+          onOpenDashboard={() => navigate("/dashboard")}
+          onOpenLegal={(doc) => navigateLegal(doc)}
+        />
+      </Suspense>
     );
   }
 
@@ -357,7 +487,15 @@ function AppGate() {
   }
 
   if (!currentUser) {
-    return <AuthPage initialMode={authInitialMode} onOpenLegal={(doc) => navigateLegal(doc)} />;
+    const routeMode: AuthMode =
+      !isNative && pathname === "/signup" ? "signup" : authInitialMode;
+    return (
+      <AuthPage
+        initialMode={routeMode}
+        onOpenLegal={(doc) => navigateLegal(doc)}
+        onBackToHome={!isNative ? () => navigate("/") : undefined}
+      />
+    );
   }
 
   if (pendingRecoveryCode) {
@@ -374,6 +512,7 @@ function AppGate() {
     return (
       <LockScreen
         onForgotPassword={() => {
+          pendingForgotRef.current = true;
           setAuthInitialMode("recovery");
           void signOut(currentUser.email);
         }}

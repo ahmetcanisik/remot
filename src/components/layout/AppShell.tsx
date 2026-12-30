@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   Bell,
+  CheckSquare,
   ChevronDown,
   Clock,
+  FileText,
   Layers,
   LayoutGrid,
   ListChecks,
@@ -14,17 +16,18 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Play,
+  Receipt,
   RefreshCw,
   Search,
   Settings,
   Square,
   Wallet,
 } from "lucide-react";
-import { AVATAR_COLORS, type NavTab } from "../../types";
+import type { ActiveTimer, NavTab } from "../../types";
 import { getTimerElapsedMs, useApp } from "../../store/AppContext";
 import { useAuth } from "../../store/AuthContext";
 import { getInitials, getSeenBadgesStorageKey } from "../../lib/auth";
-import { formatStopwatch } from "../../lib/analytics";
+import { AVATAR_COLORS } from "../../types";
 import { RemotLogo } from "../brand/RemotLogo";
 
 export interface UpdateBannerProps {
@@ -40,6 +43,7 @@ interface AppShellProps {
   onSelectTab: (tab: NavTab) => void;
   searchQuery: string;
   onSearchChange: (q: string) => void;
+  onOpenCommandPalette?: () => void;
   children: React.ReactNode;
   update?: UpdateBannerProps;
 }
@@ -74,18 +78,179 @@ function loadSeenBadges(storageKey: string): SeenBadgeMap {
   }
 }
 
+import { formatStopwatch } from "../../lib/analytics";
+
+const SidebarTimerSection = memo(function SidebarTimerSection({
+  collapsed,
+  timer,
+  timerProjectName,
+  update,
+  onStopAndSave,
+  onOpenTimer,
+}: {
+  collapsed: boolean;
+  timer: ActiveTimer | null;
+  timerProjectName?: string;
+  update?: UpdateBannerProps;
+  onStopAndSave: () => void;
+  onOpenTimer: () => void;
+}) {
+  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(timer));
+
+  useEffect(() => {
+    setElapsed(getTimerElapsedMs(timer));
+    if (!timer?.running) return;
+    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(timer)), 500);
+    return () => window.clearInterval(id);
+  }, [timer]);
+
+  if (collapsed) {
+    return (
+      <div className="flex justify-center pt-2 shrink-0">
+        {update?.availableVersion ? (
+          <button
+            onClick={update.onInstall}
+            disabled={update.status === "downloading"}
+            title={`Update v${update.availableVersion} available`}
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${update.status === "downloading" ? "animate-spin" : ""}`} />
+          </button>
+        ) : timer ? (
+          <button
+            onClick={onStopAndSave}
+            title={`Stop & Log (${formatStopwatch(elapsed)})`}
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 relative"
+          >
+            <Square className="h-3.5 w-3.5 fill-current" />
+            {timer.running && (
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
+            )}
+          </button>
+        ) : (
+          <button
+            onClick={onOpenTimer}
+            title="Start Timer"
+            className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90"
+          >
+            <Play className="h-4 w-4 fill-current" />
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-[22px] bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] p-4 flex flex-col gap-3 shrink-0 mt-3">
+      {update?.availableVersion ? (
+        <>
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wide opacity-70">
+              Update Ready
+            </div>
+            <div className="text-[17px] font-extrabold tracking-tight mt-0.5 tabular-nums">
+              v{update.availableVersion}
+            </div>
+            <div className="text-[11px] font-medium opacity-80 mt-0.5">
+              {update.status === "downloading"
+                ? `Downloading ${Math.round(update.progress ?? 0)}%...`
+                : "New release available."}
+            </div>
+          </div>
+          <button
+            onClick={update.onInstall}
+            disabled={update.status === "downloading"}
+            className="w-full rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 disabled:opacity-60 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+          >
+            {update.status === "downloading" ? "Updating..." : "Update Now"}
+          </button>
+        </>
+      ) : timer ? (
+        <>
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wide opacity-70">
+                {timer.running ? "Tracking" : "Paused"}
+              </span>
+              <span className="h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
+            </div>
+            <div className="text-[22px] font-extrabold tracking-tight tabular-nums mt-0.5">
+              {formatStopwatch(elapsed)}
+            </div>
+            <div className="text-[11px] font-semibold opacity-80 truncate">
+              {timerProjectName ?? "Session"}
+            </div>
+          </div>
+          <button
+            onClick={onStopAndSave}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+          >
+            <Square className="h-3 w-3 fill-current" />
+            Stop & Log
+          </button>
+        </>
+      ) : (
+        <>
+          <div>
+            <div className="text-[15px] font-extrabold tracking-tight leading-snug">
+              Track Session
+            </div>
+            <div className="text-[11px] font-medium opacity-75 mt-1 leading-snug">
+              Log live billable hours across projects.
+            </div>
+          </div>
+          <button
+            onClick={onOpenTimer}
+            className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
+          >
+            <Play className="h-3 w-3 fill-current" />
+            Start Timer
+          </button>
+        </>
+      )}
+    </div>
+  );
+});
+
+const MobileTimerPill = memo(function MobileTimerPill({
+  timer,
+  onClick,
+}: {
+  timer: ActiveTimer | null;
+  onClick: () => void;
+}) {
+  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(timer));
+
+  useEffect(() => {
+    setElapsed(getTimerElapsedMs(timer));
+    if (!timer?.running) return;
+    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(timer)), 500);
+    return () => window.clearInterval(id);
+  }, [timer]);
+
+  if (!timer) return null;
+  return (
+    <button
+      onClick={onClick}
+      className="rounded-full bg-[var(--t-accent)] px-2.5 py-1 text-[11px] font-bold text-[var(--t-accent-ink)] tabular-nums"
+    >
+      {formatStopwatch(elapsed)}
+    </button>
+  );
+});
+
 export function AppShell({
   activeTab,
   onSelectTab,
   searchQuery,
   onSearchChange,
+  onOpenCommandPalette,
   children,
   update,
 }: AppShellProps) {
   const { state, syncStatus, stopAndSaveTimer } = useApp();
   const { currentUser, lockWorkspace, signOut } = useAuth();
   const seenBadgesKey = getSeenBadgesStorageKey(currentUser?.id ?? "default");
-  const [elapsed, setElapsed] = useState(() => getTimerElapsedMs(state.timer));
   const [bellOpen, setBellOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -98,13 +263,6 @@ export function AppShell({
   }, [seenBadgesKey]);
 
   useEffect(() => {
-    setElapsed(getTimerElapsedMs(state.timer));
-    if (!state.timer?.running) return;
-    const id = window.setInterval(() => setElapsed(getTimerElapsedMs(state.timer)), 500);
-    return () => window.clearInterval(id);
-  }, [state.timer]);
-
-  useEffect(() => {
     try {
       localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? "1" : "0");
     } catch {
@@ -113,6 +271,7 @@ export function AppShell({
   }, [collapsed]);
 
   const activeTasksCount = state.entries.filter((e) => e.status === "active").length;
+  const activeTodosCount = (state.todos ?? []).filter((t) => !t.completed).length;
   const pendingPayoutsCount = state.entries.filter(
     (e) => e.status === "pending_payout" || e.status === "review"
   ).length;
@@ -219,10 +378,26 @@ export function AppShell({
       badge: getUnseenBadge("tasks"),
     },
     {
+      id: "todos",
+      label: "Todos",
+      icon: <CheckSquare className="h-[18px] w-[18px] shrink-0" />,
+      badge: activeTab === "todos" || activeTodosCount === 0 ? undefined : activeTodosCount,
+    },
+    {
+      id: "notes",
+      label: "Notes",
+      icon: <FileText className="h-[18px] w-[18px] shrink-0" />,
+    },
+    {
       id: "payouts",
       label: "Payouts",
       icon: <Wallet className="h-[18px] w-[18px] shrink-0" />,
       badge: getUnseenBadge("payouts"),
+    },
+    {
+      id: "expenses",
+      label: "Expenses",
+      icon: <Receipt className="h-[18px] w-[18px] shrink-0" />,
     },
     { id: "timer", label: "Timer", icon: <Clock className="h-[18px] w-[18px] shrink-0" /> },
     { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-[18px] w-[18px] shrink-0" /> },
@@ -256,7 +431,7 @@ export function AppShell({
     <>
       <div className="fixed inset-0 z-30" onClick={() => setAccountMenuOpen(false)} />
       <div
-        className={`absolute ${alignClass} mt-2 z-40 w-64 rounded-[20px] bg-[var(--t-surface)] p-3 shadow-xl border border-[var(--t-border)] flex flex-col gap-2 text-[var(--t-ink)]`}
+        className={`absolute ${alignClass} mt-2 z-40 w-64 rounded-[20px] bg-[var(--t-surface)] p-3 shadow-xl border border-[var(--t-border)] flex flex-col gap-2 text-[var(--t-ink)] animate-popover-in`}
       >
         <div className="flex items-center gap-2.5 px-2 py-1.5 border-b border-[var(--t-divider)] pb-2.5">
           <div
@@ -329,37 +504,46 @@ export function AppShell({
       >
         <div className="flex flex-col gap-6 min-h-0">
           {/* Brand + Collapse Toggle */}
-          <div
-            className={`flex items-center ${
-              collapsed ? "flex-col gap-3" : "justify-between px-1.5"
-            }`}
-          >
-            <button
-              onClick={() => handleSelectTab("overview")}
-              className="flex items-center gap-2.5 cursor-pointer shrink-0"
-              title="remot"
-            >
-              <RemotLogo theme={state.settings.theme} size={30} />
-              {!collapsed && (
+          {collapsed ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => setCollapsed(false)}
+                title="Expand sidebar"
+                aria-label="Expand sidebar"
+                className="group relative h-10 w-10 mx-auto rounded-2xl flex items-center justify-center cursor-pointer focus-visible:outline-none"
+              >
+                <span className="flex items-center justify-center transition-[opacity,transform] duration-200 group-hover:opacity-0 group-hover:scale-90 group-focus-visible:opacity-0 group-focus-visible:scale-90">
+                  <RemotLogo theme={state.settings.theme} size={30} />
+                </span>
+                <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-[var(--t-shell-hover)] text-[var(--t-shell-ink)] opacity-0 scale-90 transition-[opacity,transform] duration-200 group-hover:opacity-100 group-hover:scale-100 group-focus-visible:opacity-100 group-focus-visible:scale-100">
+                  <PanelLeftOpen className="h-[18px] w-[18px]" />
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between px-1.5">
+              <button
+                onClick={() => handleSelectTab("overview")}
+                className="flex items-center gap-2.5 cursor-pointer shrink-0"
+                title="remot"
+              >
+                <RemotLogo theme={state.settings.theme} size={30} />
                 <span className="text-[21px] font-bold tracking-tight text-[var(--t-shell-ink)]">
                   remot
                 </span>
-              )}
-            </button>
+              </button>
 
-            <button
-              onClick={() => setCollapsed((v) => !v)}
-              title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-              className="h-8 w-8 rounded-full hover:bg-[var(--t-shell-hover)] flex items-center justify-center text-[var(--t-shell-muted)] hover:text-[var(--t-shell-ink)] transition-colors cursor-pointer shrink-0"
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="h-[17px] w-[17px]" />
-              ) : (
+              <button
+                onClick={() => setCollapsed(true)}
+                title="Collapse sidebar"
+                aria-label="Collapse sidebar"
+                className="h-8 w-8 rounded-full hover:bg-[var(--t-shell-hover)] flex items-center justify-center text-[var(--t-shell-muted)] hover:text-[var(--t-shell-ink)] transition-colors cursor-pointer shrink-0"
+              >
                 <PanelLeftClose className="h-[17px] w-[17px]" />
-              )}
-            </button>
-          </div>
+              </button>
+            </div>
+          )}
 
           {/* Nav */}
           <nav className="flex flex-col gap-1 overflow-y-auto no-scrollbar">
@@ -371,7 +555,7 @@ export function AppShell({
                   onClick={() => handleSelectTab(item.id)}
                   title={collapsed ? item.label : undefined}
                   aria-label={item.label}
-                  className={`relative flex items-center rounded-full text-[13.5px] font-semibold transition-all cursor-pointer shrink-0 ${
+                  className={`relative flex items-center rounded-full text-[13.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
                     collapsed
                       ? "h-10 w-10 mx-auto justify-center px-0"
                       : "justify-between px-4 py-2.5"
@@ -400,108 +584,14 @@ export function AppShell({
         </div>
 
         {/* Bottom Accent Card (Timer / Update) */}
-        {collapsed ? (
-          <div className="flex justify-center pt-2 shrink-0">
-            {update?.availableVersion ? (
-              <button
-                onClick={update.onInstall}
-                disabled={update.status === "downloading"}
-                title={`Update v${update.availableVersion} available`}
-                className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 disabled:opacity-60"
-              >
-                <RefreshCw className={`h-4 w-4 ${update.status === "downloading" ? "animate-spin" : ""}`} />
-              </button>
-            ) : state.timer ? (
-              <button
-                onClick={stopAndSaveTimer}
-                title={`Stop & Log (${formatStopwatch(elapsed)})`}
-                className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90 relative"
-              >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                {state.timer.running && (
-                  <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
-                )}
-              </button>
-            ) : (
-              <button
-                onClick={() => handleSelectTab("timer")}
-                title="Start Timer"
-                className="h-11 w-11 rounded-2xl bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] flex items-center justify-center cursor-pointer hover:opacity-90"
-              >
-                <Play className="h-4 w-4 fill-current" />
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-[22px] bg-[var(--t-sidecard-bg)] border border-[var(--t-sidecard-border)] text-[var(--t-sidecard-ink)] p-4 flex flex-col gap-3 shrink-0 mt-3">
-            {update?.availableVersion ? (
-              <>
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wide opacity-70">
-                    Update Ready
-                  </div>
-                  <div className="text-[17px] font-extrabold tracking-tight mt-0.5 tabular-nums">
-                    v{update.availableVersion}
-                  </div>
-                  <div className="text-[11px] font-medium opacity-80 mt-0.5">
-                    {update.status === "downloading"
-                      ? `Downloading ${Math.round(update.progress ?? 0)}%...`
-                      : "New release available."}
-                  </div>
-                </div>
-                <button
-                  onClick={update.onInstall}
-                  disabled={update.status === "downloading"}
-                  className="w-full rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 disabled:opacity-60 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                >
-                  {update.status === "downloading" ? "Updating..." : "Update Now"}
-                </button>
-              </>
-            ) : state.timer ? (
-              <>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wide opacity-70">
-                      {state.timer.running ? "Tracking" : "Paused"}
-                    </span>
-                    <span className="h-2 w-2 rounded-full bg-[var(--t-sidecard-btn-bg)] animate-pulse" />
-                  </div>
-                  <div className="text-[22px] font-extrabold tracking-tight tabular-nums mt-0.5">
-                    {formatStopwatch(elapsed)}
-                  </div>
-                  <div className="text-[11px] font-semibold opacity-80 truncate">
-                    {timerProject?.name ?? "Session"}
-                  </div>
-                </div>
-                <button
-                  onClick={stopAndSaveTimer}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                >
-                  <Square className="h-3 w-3 fill-current" />
-                  Stop & Log
-                </button>
-              </>
-            ) : (
-              <>
-                <div>
-                  <div className="text-[15px] font-extrabold tracking-tight leading-snug">
-                    Track Session
-                  </div>
-                  <div className="text-[11px] font-medium opacity-75 mt-1 leading-snug">
-                    Log live billable hours across projects.
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleSelectTab("timer")}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[var(--t-sidecard-btn-bg)] hover:opacity-90 py-2.5 text-xs font-bold text-[var(--t-sidecard-btn-ink)] cursor-pointer"
-                >
-                  <Play className="h-3 w-3 fill-current" />
-                  Start Timer
-                </button>
-              </>
-            )}
-          </div>
-        )}
+        <SidebarTimerSection
+          collapsed={collapsed}
+          timer={state.timer}
+          timerProjectName={timerProject?.name}
+          update={update}
+          onStopAndSave={stopAndSaveTimer}
+          onOpenTimer={() => handleSelectTab("timer")}
+        />
       </aside>
 
       {/* Mobile Header */}
@@ -519,14 +609,7 @@ export function AppShell({
         </button>
 
         <div className="flex items-center gap-2">
-          {state.timer && (
-            <button
-              onClick={() => handleSelectTab("timer")}
-              className="rounded-full bg-[var(--t-accent)] px-2.5 py-1 text-[11px] font-bold text-[var(--t-accent-ink)] tabular-nums"
-            >
-              {formatStopwatch(elapsed)}
-            </button>
-          )}
+          <MobileTimerPill timer={state.timer} onClick={() => handleSelectTab("timer")} />
           <button
             onClick={() => setMobileSearchOpen((v) => !v)}
             className="h-9 w-9 rounded-full bg-[var(--t-shell-hover)] flex items-center justify-center"
@@ -578,7 +661,7 @@ export function AppShell({
 
       {/* Main Scrollable Canvas */}
       <main
-        className={`flex-1 md:h-full md:overflow-y-auto bg-[var(--t-canvas)] px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 flex flex-col gap-5 min-w-0 ${
+        className={`flex-1 md:h-full md:overflow-y-auto smooth-scroll bg-[var(--t-canvas)] px-4 sm:px-6 lg:px-8 py-5 pb-28 md:pb-8 flex flex-col gap-5 min-w-0 ${
           isNordic ? "" : "md:rounded-[28px] rounded-t-[24px]"
         }`}
       >
@@ -618,6 +701,16 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-2.5">
+            {onOpenCommandPalette && (
+              <button
+                type="button"
+                onClick={onOpenCommandPalette}
+                title="Command Palette (Ctrl/Cmd + K)"
+                className="btn-secondary hidden lg:inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-3 py-2 text-[11px] font-bold text-[var(--t-muted)] hover:text-[var(--t-ink)] cursor-pointer shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+              >
+                <span className="font-mono">⌘K</span>
+              </button>
+            )}
             <div className="flex items-center gap-2 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] px-4 py-2 w-[220px] lg:w-[270px] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
               <Search className="h-4 w-4 text-[var(--t-muted)] shrink-0" />
               <input
@@ -651,7 +744,7 @@ export function AppShell({
               {bellOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setBellOpen(false)} />
-                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-[var(--t-surface)] p-4 shadow-xl border border-[var(--t-border)] flex flex-col gap-3">
+                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-[var(--t-surface)] p-4 shadow-xl border border-[var(--t-border)] flex flex-col gap-3 animate-popover-in">
                     <div className="text-xs font-bold uppercase tracking-wide text-[var(--t-muted)]">
                       Alerts
                     </div>
@@ -693,7 +786,9 @@ export function AppShell({
         </div>
 
         {/* Page Content */}
-        <div className="flex-1 min-w-0">{children}</div>
+        <div key={activeTab} className="flex-1 min-w-0 animate-page-in">
+          {children}
+        </div>
       </main>
 
       {/* Mobile Bottom Nav */}
@@ -726,7 +821,7 @@ export function AppShell({
           <button
             onClick={() => setMoreOpen((v) => !v)}
             className={`flex flex-col items-center gap-0.5 rounded-full px-3.5 py-1.5 text-[10px] font-bold ${
-              ["projects", "payouts", "analytics", "settings"].includes(activeTab)
+              ["projects", "todos", "notes", "payouts", "expenses", "analytics", "settings"].includes(activeTab)
                 ? "bg-[var(--t-nav-active-bg)] text-[var(--t-nav-active-ink)]"
                 : "text-[var(--t-shell-muted)]"
             }`}
@@ -740,17 +835,20 @@ export function AppShell({
       {/* Mobile More Drawer */}
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50"
+          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50 animate-backdrop-in"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)]"
+            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)] animate-drawer-up"
             onClick={(e) => e.stopPropagation()}
           >
             {(
               [
                 { id: "projects", label: "Projects", icon: <Layers className="h-4 w-4" /> },
+                { id: "todos", label: "Todos", icon: <CheckSquare className="h-4 w-4" /> },
+                { id: "notes", label: "Notes", icon: <FileText className="h-4 w-4" /> },
                 { id: "payouts", label: "Payouts", icon: <Wallet className="h-4 w-4" /> },
+                { id: "expenses", label: "Expenses", icon: <Receipt className="h-4 w-4" /> },
                 { id: "analytics", label: "Analytics", icon: <BarChart3 className="h-4 w-4" /> },
                 { id: "settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
               ] as const
