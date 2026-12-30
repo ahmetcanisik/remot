@@ -51,14 +51,15 @@
 
 ## Features
 
-- **See all your income in one place** — Know exactly how much you earned today, this week, or this month across every platform, with platform fees already deducted so you always see what you actually keep.
+- **See all your income in one place** — Know exactly how much you earned today, this week, or this month across every platform, with platform fees, business expenses, and optional tax reserves already factored in.
+- **Earn in multiple currencies** — Track USD, EUR, GBP, and TRY projects together with automatic live exchange-rate conversion into your preferred display currency.
 - **Works with your platforms & custom clients** — Pick from 20 popular remote work platforms or add your own clients. Once you add a custom platform, it stays saved for future projects.
-- **Track time across phone & computer seamlessly** — Start a timer on your computer and stop it from your phone. Your running timer, logged sessions, and balances automatically stay in sync across all your devices — even if you switch apps or lose connection briefly.
+- **Track time across phone, desktop & browser** — Start a timer on your computer (or right from the Chrome/Firefox extension) and stop it from your phone. Use **Pomodoro** focus rounds or **Idle Detection** if you step away, and everything stays in sync automatically.
+- **Create PDF invoices & forecast payouts** — Turn logged client work into clean PDF invoices in one click, check when upcoming payouts are expected on your schedule, and see your projected month-end income.
 - **Import payout files without duplicate headaches** — Drop a CSV, Excel, PDF, XML, or JSON statement and let AI turn it into clean entries. If a record already exists, `remot` highlights it and asks whether you want to skip, replace, or keep both.
-- **Ask AI plain questions about your work** — Ask about your best-paying project, pending payouts, or monthly targets and get clear, formatted answers with tables and summaries. Set up your AI model once and use it automatically on every device you sign in to.
-- **Organize your day with Todos & Notes** — Keep quick checklists with priorities, due dates, and project links, and write searchable, pinnable Markdown notes right next to your work.
-- **Stay on top of pending payouts & goals** — Follow every job from active work to paid, clear payouts in one click, compare your real hourly rate across projects, and track your monthly income and weekly hour goals.
-- **Choose your look & keep full control of your data** — Switch anytime between **Obsidian Lime**, **Dark Mode**, and **Nordic Calm**, and export your records whenever you like as **JSON**, **CSV**, **Excel (`.xlsx`)**, **XML**, or **PDF**.
+- **Ask AI plain questions about your work** — Get clear answers, tables, and goal estimates about your earnings using your preferred AI model. Set up your AI once and your chats, model, and encrypted key follow you across every device.
+- **Organize your day with Todos, Notes & Recurring rules** — Keep prioritized checklists with due dates, write searchable Markdown notes, and automate repeating retainers or weekly todos.
+- **Work faster & choose your look** — Jump anywhere with `Ctrl/Cmd + K`, minimize to the Linux system tray, switch between **Obsidian Lime**, **Dark Mode**, and **Nordic Calm**, and export your data anytime as **JSON**, **CSV**, **Excel (`.xlsx`)**, **XML**, or **PDF**.
 - **Always up to date** — Get smooth automatic updates on Linux desktop and update alerts on Android, or use the web app right from your browser.
 
 ---

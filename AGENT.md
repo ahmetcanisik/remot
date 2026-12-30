@@ -56,7 +56,9 @@ npm run preview
 npm run typecheck                       # tsc --noEmit
 
 # Lint / Format / Test
-# NOT CONFIGURED — no ESLint, Biome, Prettier, Vitest, Jest, or Rust unit tests exist yet.
+npm test                                # Vitest unit & integration suite
+npm run test:watch                      # Vitest watch mode
+# ESLint / Biome / Prettier are not configured.
 
 # Desktop (Linux)
 npm run tauri dev

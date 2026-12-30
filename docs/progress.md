@@ -34,6 +34,17 @@ Active development branch: `dev` | Production release branch: `main`.
 - Added synced **Todos** checklist (`src/pages/TodosPage.tsx`, `todos` Postgres table) with priorities (`High`/`Medium`/`Low`), due dates, overdue highlights, project links, inline edit, and clear-completed.
 - Added synced **Notes** Markdown workspace (`src/pages/NotesPage.tsx`, `notes` Postgres table) with split sidebar/editor, Edit/Preview toggle using `MarkdownMessage`, pinning, tags, project links, word/char counters, and responsive mobile drawer.
 - Rewrote `README.md` **Features** section in plain, end-user focused language.
+- Added per-project multi-currency (`USD`/`EUR`/`GBP`/`TRY`) and live FX rate conversion (`src/lib/fx.ts` + `platforms.currency` migration + Settings refresh control).
+- Synced AI Chat history (`chat_sessions` Postgres table) across all devices with 3-way merge and legacy localStorage migration.
+- Added configurable Tax Reserve % estimator (`tax_rate_percent`) with take-home / reserve figures across Analytics, Overview, Payouts, and Settings.
+- Added `Cmd/Ctrl+K` Command Palette (`src/components/ui/CommandPalette.tsx`) and Linux desktop System Tray icon (`tray-icon` feature in `src-tauri/Cargo.toml` + `src-tauri/src/lib.rs`).
+- Added Cushion-style End-of-Month Income Forecast & Upcoming Payout Schedule Calendar (`src/lib/forecast.ts`).
+- Added one-click pure-TS PDF Invoice Generator (`src/lib/invoicePdf.ts`, `src/components/modals/InvoiceModal.tsx`) in Payouts.
+- Added Timer Pomodoro focus mode (25/50m, breaks, Web Audio chime, 1-click log) and 15-minute Idle Detection alert with Trim/Keep actions.
+- Added Recurring Retainers & Recurring Todos (`src/lib/recurring.ts`, `src/components/modals/RecurringModal.tsx`, `recurring_rules` table) with automatic scheduling & month-end clamping.
+- Added Chrome & Firefox MV3 Quick-Timer Browser Extension (`extension/`).
+- Added synced Expense Tracker (`src/pages/ExpensesPage.tsx`, `expenses` table) and True Net Profit & Margin analytics card.
+- Added Vitest unit & integration test suite (`npm test`) covering `workspaceSync`, `importDuplicates`, `analytics`/FX/`forecast`, and `recurring`. (M12 Resend email verification intentionally deferred.)
 
 ### `v1.1.0`
 - Added 4-step first-launch Setup Wizard (`Welcome`, `AI Model`, `Work Platforms`, `Theme`) with live preview, custom model input (`Other`), expanded preset list (20 platforms), and `Run Setup` trigger in Settings.
