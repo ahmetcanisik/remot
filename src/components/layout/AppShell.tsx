@@ -425,7 +425,8 @@ export function AppShell({
 
   const timerProject = state.projects.find((p) => p.id === state.timer?.projectId);
   const bellCount = bellOpen ? 0 : Math.max(0, bellRawCount - (seenBadges.notifications ?? 0));
-  const isNordic = state.settings.theme === "nordic";
+  const isNordic =
+    state.settings.theme === "nordic" || state.settings.theme === "nordic-dark";
 
   const renderAccountPopover = (alignClass: string) => (
     <>

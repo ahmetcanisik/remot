@@ -15,6 +15,7 @@ export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
 }) {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
+  const isNordicDark = state.settings.theme === "nordic-dark";
   const isDark = state.settings.theme === "dark";
   const [hovered, setHovered] = useState<string | null>(null);
   const top3 = items.slice(0, 3);
@@ -24,6 +25,12 @@ export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
         { cx: 112, cy: 112, r: 72, fill: "#2F6FED", text: "#FFFFFF" },
         { cx: 224, cy: 128, r: 58, fill: "#16212C", text: "#FFFFFF" },
         { cx: 156, cy: 194, r: 44, fill: "#2E7D61", text: "#FFFFFF" },
+      ]
+    : isNordicDark
+    ? [
+        { cx: 112, cy: 112, r: 72, fill: "#4C8BFF", text: "#FFFFFF" },
+        { cx: 224, cy: 128, r: 58, fill: "#2B3F54", text: "#EEF4FA" },
+        { cx: 156, cy: 194, r: 44, fill: "#34D399", text: "#0B1612" },
       ]
     : isDark
     ? [
@@ -39,6 +46,8 @@ export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
 
   const barColors = isNordic
     ? ["#2F6FED", "#16212C", "#2E7D61"]
+    : isNordicDark
+    ? ["#4C8BFF", "#6482A1", "#34D399"]
     : isDark
     ? ["#B8B3F7", "#71717A", "#D4F35E"]
     : ["#B8B3F7", "#222226", "#D4F35E"];
@@ -171,6 +180,7 @@ export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
 export const DotMatrixChart = memo(function DotMatrixChart({ values }: { values: number[] }) {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
+  const isNordicDark = state.settings.theme === "nordic-dark";
   const isDark = state.settings.theme === "dark";
   const rows = 6;
   const cols = values.length;
@@ -192,6 +202,16 @@ export const DotMatrixChart = memo(function DotMatrixChart({ values }: { values:
                 : fromBottom >= 2
                 ? "#B4CCFA"
                 : "#DCE6FB"
+              : isNordicDark
+              ? !active
+                ? "#1F2D3A"
+                : isPeak
+                ? "#34D399"
+                : fromBottom >= 4
+                ? "#4C8BFF"
+                : fromBottom >= 2
+                ? "#365D8F"
+                : "#263B54"
               : isDark
               ? !active
                 ? "#272730"
@@ -244,6 +264,7 @@ export const MonthlyAnalysisChart = memo(function MonthlyAnalysisChart({
 }) {
   const { state } = useApp();
   const isNordic = state.settings.theme === "nordic";
+  const isNordicDark = state.settings.theme === "nordic-dark";
   const [mode, setMode] = useState<"monthly" | "weekly">("monthly");
   const series = mode === "monthly" ? monthlySeries : weeklySeries;
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -263,12 +284,18 @@ export const MonthlyAnalysisChart = memo(function MonthlyAnalysisChart({
   const maxHours = Math.max(10, ...series.map((s) => s.hours));
   const patternId = `hatch-${state.settings.theme}-${mode}`;
 
-  const earnBarColor = isNordic ? "#2F6FED" : "#D4F35E";
-  const hrsBarColor = isNordic ? "#2E7D61" : "#B8B3F7";
-  const hatchBg = isNordic ? "#F7F9FB" : state.settings.theme === "dark" ? "#1C1C23" : "#2A2A2F";
-  const hatchStroke = isNordic ? "#DCE6FB" : "#4D542E";
-  const labelActive = isNordic ? "#16212C" : "#FFFFFF";
-  const labelMuted = isNordic ? "#6C7A89" : "#8B8B96";
+  const earnBarColor = isNordic ? "#2F6FED" : isNordicDark ? "#4C8BFF" : "#D4F35E";
+  const hrsBarColor = isNordic ? "#2E7D61" : isNordicDark ? "#34D399" : "#B8B3F7";
+  const hatchBg = isNordic
+    ? "#F7F9FB"
+    : isNordicDark
+    ? "#1A2532"
+    : state.settings.theme === "dark"
+    ? "#1C1C23"
+    : "#2A2A2F";
+  const hatchStroke = isNordic ? "#DCE6FB" : isNordicDark ? "#2B415C" : "#4D542E";
+  const labelActive = isNordic ? "#16212C" : isNordicDark ? "#EEF4FA" : "#FFFFFF";
+  const labelMuted = isNordic ? "#6C7A89" : isNordicDark ? "#8FA3B8" : "#8B8B96";
 
   return (
     <div className="rounded-[24px] bg-[var(--t-hero-bg)] border border-[var(--t-live-border)] text-[var(--t-hero-ink)] p-5 sm:p-6 flex flex-col justify-between h-full">

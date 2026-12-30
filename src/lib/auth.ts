@@ -1,4 +1,5 @@
 import type { AppState, AppTheme, ChatSession, UserAccount } from "../types";
+import { isValidTheme } from "./theme";
 
 export const LEGACY_STATE_KEY = "remot_state_v1";
 export const SEEN_BADGES_LEGACY_KEY = "remot_seen_badges_v1";
@@ -228,10 +229,10 @@ function readWorkspaceRaw(key: string): Partial<AppState> | null {
 export function loadLastTheme(): AppTheme {
   try {
     const stored = localStorage.getItem(LAST_THEME_KEY);
-    if (stored === "nordic" || stored === "obsidian" || stored === "dark") return stored;
+    if (isValidTheme(stored)) return stored;
     const legacy = readWorkspaceRaw(LEGACY_STATE_KEY);
     const legacyTheme = legacy?.settings?.theme;
-    if (legacyTheme === "nordic" || legacyTheme === "dark") return legacyTheme;
+    if (isValidTheme(legacyTheme)) return legacyTheme;
   } catch {
     // ignore
   }

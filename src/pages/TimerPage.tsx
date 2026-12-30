@@ -125,6 +125,7 @@ export function TimerPage() {
   const [soundEnabled, setSoundEnabled] = useState(true);
 
   const isNordic = state.settings.theme === "nordic";
+  const isNordicDark = state.settings.theme === "nordic-dark";
 
   const getPhaseDurationMs = (phase: PomodoroPhase, focusMins: 25 | 50) => {
     if (phase === "focus") return focusMins * 60_000;
@@ -404,8 +405,12 @@ export function TimerPage() {
                     onClick={pauseTimer}
                     className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
                     style={{
-                      backgroundColor: isNordic ? "#EEF3FE" : "#B8B3F7",
-                      color: isNordic ? "#2F6FED" : "#18181B",
+                      backgroundColor: isNordic
+                        ? "#EEF3FE"
+                        : isNordicDark
+                        ? "rgba(76, 139, 255, 0.22)"
+                        : "#B8B3F7",
+                      color: isNordic ? "#2F6FED" : isNordicDark ? "#9FC3FF" : "#18181B",
                     }}
                   >
                     <Pause className="h-4 w-4 fill-current" />
@@ -425,8 +430,8 @@ export function TimerPage() {
                   onClick={stopAndSaveTimer}
                   className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-bold cursor-pointer"
                   style={{
-                    backgroundColor: isNordic ? "#16212C" : "#FFFFFF",
-                    color: isNordic ? "#FFFFFF" : "#18181B",
+                    backgroundColor: isNordic ? "#16212C" : isNordicDark ? "#EEF4FA" : "#FFFFFF",
+                    color: isNordic ? "#FFFFFF" : isNordicDark ? "#0E141B" : "#18181B",
                   }}
                 >
                   <Square className="h-4 w-4 fill-current" />
@@ -566,7 +571,13 @@ export function TimerPage() {
               disabled={!draftProjectId}
               onClick={handleLogPomodoro}
               className="inline-flex items-center gap-2 rounded-full bg-white text-[#18181B] disabled:opacity-40 px-5 py-3 text-sm font-bold cursor-pointer"
-              style={isNordic ? { backgroundColor: "#16212C", color: "#FFFFFF" } : undefined}
+              style={
+                isNordic
+                  ? { backgroundColor: "#16212C", color: "#FFFFFF" }
+                  : isNordicDark
+                  ? { backgroundColor: "#EEF4FA", color: "#0E141B" }
+                  : undefined
+              }
             >
               <Square className="h-3.5 w-3.5 fill-current" />
               Log Focus Session

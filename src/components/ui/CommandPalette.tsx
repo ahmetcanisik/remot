@@ -145,6 +145,7 @@ export function CommandPalette({
       { id: "obsidian", label: "Theme: Obsidian Lime" },
       { id: "dark", label: "Theme: Dark Mode" },
       { id: "nordic", label: "Theme: Nordic Calm" },
+      { id: "nordic-dark", label: "Theme: Nordic Dark" },
     ];
     for (const t of themeChoices) {
       if (state.settings.theme !== t.id) {
@@ -174,6 +175,7 @@ export function CommandPalette({
       { id: "nav-todos", group: "Navigation", label: "Todos", icon: <CheckSquare className="h-4 w-4" />, run: closeAnd(() => onNavigate("todos")) },
       { id: "nav-notes", group: "Navigation", label: "Notes", icon: <FileText className="h-4 w-4" />, run: closeAnd(() => onNavigate("notes")) },
       { id: "nav-payouts", group: "Navigation", label: "Payouts", icon: <Wallet className="h-4 w-4" />, run: closeAnd(() => onNavigate("payouts")) },
+      { id: "nav-expenses", group: "Navigation", label: "Expenses", icon: <Wallet className="h-4 w-4" />, run: closeAnd(() => onNavigate("expenses")) },
       { id: "nav-timer", group: "Navigation", label: "Timer", icon: <Clock className="h-4 w-4" />, run: closeAnd(() => onNavigate("timer")) },
       { id: "nav-analytics", group: "Navigation", label: "Analytics", icon: <BarChart3 className="h-4 w-4" />, run: closeAnd(() => onNavigate("analytics")) },
       { id: "nav-settings", group: "Navigation", label: "Settings", icon: <Settings className="h-4 w-4" />, run: closeAnd(() => onNavigate("settings")) },

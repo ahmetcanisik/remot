@@ -104,7 +104,7 @@ export type NavTab =
   | "analytics"
   | "settings";
 
-export type AppTheme = "obsidian" | "nordic" | "dark";
+export type AppTheme = "obsidian" | "nordic" | "nordic-dark" | "dark";
 
 export type AiProviderId =
   | "openai"

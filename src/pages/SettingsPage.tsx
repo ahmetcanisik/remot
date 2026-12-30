@@ -776,7 +776,7 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
       {/* Themes */}
       <div className="rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-card-border)] p-6 flex flex-col gap-4">
         <h2 className="text-[15px] font-bold text-[var(--t-ink)]">Themes</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {/* Obsidian Lime */}
           <button
             type="button"
@@ -831,6 +831,36 @@ export function SettingsPage({ onOpenImport, onOpenLegal }: SettingsPageProps) {
               </div>
             </div>
             {state.settings.theme === "nordic" && (
+              <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center shrink-0">
+                <Check className="h-3 w-3" />
+              </span>
+            )}
+          </button>
+
+          {/* Nordic Dark */}
+          <button
+            type="button"
+            onClick={() => updateSettings({ theme: "nordic-dark" })}
+            className={`rounded-2xl border p-4 text-left transition-all cursor-pointer flex items-center justify-between gap-3 ${
+              state.settings.theme === "nordic-dark"
+                ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)] ring-2 ring-[var(--t-primary)]/15"
+                : "border-[var(--t-border)] bg-[var(--t-surface-subtle)] hover:border-[var(--t-border-hover)]"
+            }`}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="flex -space-x-1.5 shrink-0">
+                <span className="h-6 w-6 rounded-full bg-[#0E141B] border-2 border-[#263646]" />
+                <span className="h-6 w-6 rounded-full bg-[#4C8BFF] border-2 border-[var(--t-surface)]" />
+                <span className="h-6 w-6 rounded-full bg-[#34D399] border-2 border-[var(--t-surface)]" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-bold text-[var(--t-ink)]">Nordic Dark</div>
+                <div className="text-[11px] font-medium text-[var(--t-muted)]">
+                  Deep slate · Crisp blue
+                </div>
+              </div>
+            </div>
+            {state.settings.theme === "nordic-dark" && (
               <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center shrink-0">
                 <Check className="h-3 w-3" />
               </span>

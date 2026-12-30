@@ -483,7 +483,7 @@ export function SetupWizard() {
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 {/* Obsidian Lime */}
                 <button
                   type="button"
@@ -561,6 +561,48 @@ export function SetupWizard() {
                       </div>
                     </div>
                     {state.settings.theme === "nordic" && (
+                      <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center">
+                        <Check className="h-3 w-3" />
+                      </span>
+                    )}
+                  </div>
+                </button>
+
+                {/* Nordic Dark */}
+                <button
+                  type="button"
+                  onClick={() => updateSettings({ theme: "nordic-dark" })}
+                  className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer flex flex-col gap-3 ${
+                    state.settings.theme === "nordic-dark"
+                      ? "border-[var(--t-primary)] bg-[var(--t-surface-selected)] ring-2 ring-[var(--t-primary)]/20"
+                      : "border-[var(--t-border)] bg-[var(--t-surface)] hover:border-[var(--t-border-hover)]"
+                  }`}
+                >
+                  <div className="rounded-xl bg-[#121A23] border border-[#263646] p-2.5 flex gap-2 h-[88px] overflow-hidden">
+                    <div className="w-8 rounded-lg bg-[#0E141B] border border-[#1E2B38] flex flex-col justify-between p-1.5">
+                      <span className="h-2 w-2 rounded-full bg-[#4C8BFF]" />
+                      <span className="h-4 rounded bg-[#4C8BFF]/25" />
+                    </div>
+                    <div className="flex-1 flex flex-col gap-1.5">
+                      <div className="flex-1 rounded-lg bg-[#18222D] border border-[#263646] p-1.5 flex items-center gap-1">
+                        <span className="h-5 w-5 rounded-full bg-[#4C8BFF]" />
+                        <span className="h-4 w-4 rounded-full bg-[#2B3F54]" />
+                        <span className="h-3.5 w-3.5 rounded-full bg-[#34D399]" />
+                      </div>
+                      <div className="h-6 rounded-lg bg-[#15202C] border border-[#28405C] px-2 flex items-center gap-1">
+                        <span className="h-2 w-6 rounded-full bg-[#4C8BFF]" />
+                        <span className="h-2 w-4 rounded-full bg-[#34D399]" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between px-0.5">
+                    <div>
+                      <div className="text-sm font-bold text-[var(--t-ink)]">Nordic Dark</div>
+                      <div className="text-[11px] font-medium text-[var(--t-muted)]">
+                        Deep slate · Crisp blue
+                      </div>
+                    </div>
+                    {state.settings.theme === "nordic-dark" && (
                       <span className="h-5 w-5 rounded-full bg-[var(--t-primary)] text-[var(--t-primary-ink)] flex items-center justify-center">
                         <Check className="h-3 w-3" />
                       </span>

@@ -8,6 +8,7 @@ import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 export function AnalyticsPage() {
   const { state, fxRates } = useApp();
   const isNordic = state.settings.theme === "nordic";
+  const isNordicDark = state.settings.theme === "nordic-dark";
   const isDark = state.settings.theme === "dark";
 
   const { monthMetrics, weekMetrics, allMetrics } = useMemo(
@@ -79,6 +80,8 @@ export function AnalyticsPage() {
   const maxRate = Math.max(10, ...allMetrics.breakdown.map((b) => b.effectiveRate));
   const barColors = isNordic
     ? ["#2F6FED", "#16212C", "#2E7D61", "#56657A", "#A66A12"]
+    : isNordicDark
+    ? ["#4C8BFF", "#34D399", "#6482A1", "#7EB0FF", "#FBBF24"]
     : isDark
     ? ["#B8B3F7", "#D4F35E", "#8E86F5", "#A3E635", "#71717A"]
     : ["#B8B3F7", "#222226", "#D4F35E", "#8E86F5", "#52525B"];
@@ -267,8 +270,12 @@ export function AnalyticsPage() {
             <span
               className="rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
               style={{
-                backgroundColor: isNordic ? "#E9F5F0" : "#B8B3F7",
-                color: isNordic ? "#2E7D61" : "#18181B",
+                backgroundColor: isNordic
+                  ? "#E9F5F0"
+                  : isNordicDark
+                  ? "rgba(52, 211, 153, 0.16)"
+                  : "#B8B3F7",
+                color: isNordic ? "#2E7D61" : isNordicDark ? "#34D399" : "#18181B",
               }}
             >
               {weekHoursPct}%
@@ -287,7 +294,7 @@ export function AnalyticsPage() {
               className="h-full rounded-full chart-progress-in transition-[width] duration-500"
               style={{
                 width: `${weekHoursPct}%`,
-                backgroundColor: isNordic ? "#2E7D61" : "#B8B3F7",
+                backgroundColor: isNordic ? "#2E7D61" : isNordicDark ? "#34D399" : "#B8B3F7",
                 animationDelay: "120ms",
               }}
             />

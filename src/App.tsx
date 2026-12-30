@@ -9,6 +9,7 @@ import {
   saveChatSessions,
 } from "./lib/auth";
 import { isTauri, openExternalUrl } from "./lib/updater";
+import { applyDocumentTheme } from "./lib/theme";
 import { isAiConfigured, sendAiChat } from "./lib/ai";
 import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
@@ -379,15 +380,7 @@ function AppGate() {
   }, []);
 
   useEffect(() => {
-    const theme = loadLastTheme();
-    document.documentElement.dataset.theme = theme;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
-      meta.setAttribute(
-        "content",
-        theme === "nordic" ? "#F6F8FA" : theme === "dark" ? "#0E0E11" : "#18181B"
-      );
-    }
+    applyDocumentTheme(loadLastTheme());
   }, []);
 
   // Web route synchronization & auth guards
