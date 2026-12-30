@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import type { ChatMessage, ChatSession, NavTab, WorkEntry } from "./types";
 import { AppProvider, useApp } from "./store/AppContext";
 import { AuthProvider, useAuth } from "./store/AuthContext";
@@ -9,7 +9,7 @@ import {
   loadLastTheme,
   saveChatSessions,
 } from "./lib/auth";
-import { openExternalUrl } from "./lib/updater";
+import { isTauri, openExternalUrl } from "./lib/updater";
 import { isAiConfigured, sendAiChat } from "./lib/ai";
 import { LoadingScreen } from "./components/brand/LoadingScreen";
 import { AppShell } from "./components/layout/AppShell";
@@ -32,6 +32,9 @@ const LegalPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default:
 const SetupWizard = lazy(() =>
   import("./components/setup/SetupWizard").then((m) => ({ default: m.SetupWizard }))
 );
+const LandingPage = lazy(() =>
+  import("./pages/LandingPage").then((m) => ({ default: m.LandingPage }))
+);
 
 function PageFallback() {
   return (
@@ -46,11 +49,14 @@ function PageFallback() {
   );
 }
 
-function getLegalDocFromPath(): LegalDoc | null {
-  if (typeof window === "undefined") return null;
-  const path = window.location.pathname.replace(/\/+$/, "");
-  if (path === "/privacy") return "privacy";
-  if (path === "/terms") return "terms";
+function normalizePathname(raw: string): string {
+  const clean = raw.replace(/\/+$/, "");
+  return clean || "/";
+}
+
+function getLegalDocFromPath(pathname: string): LegalDoc | null {
+  if (pathname === "/privacy") return "privacy";
+  if (pathname === "/terms") return "terms";
   return null;
 }
 
@@ -330,19 +336,41 @@ function AppGate() {
     dismissRecoveryCode,
     signOut,
   } = useAuth();
-  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>("signin");
-  const [legalDoc, setLegalDoc] = useState<LegalDoc | null>(() => getLegalDocFromPath());
+  const isNative = isTauri();
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window === "undefined" ? "/" : normalizePathname(window.location.pathname)
+  );
+  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>(() =>
+    typeof window !== "undefined" && normalizePathname(window.location.pathname) === "/signup"
+      ? "signup"
+      : "signin"
+  );
+  const hadOAuthCodeRef = useRef<boolean>(
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("oauth_code")
+  );
+  const prevUserRef = useRef<boolean>(Boolean(currentUser));
+  const pendingForgotRef = useRef<boolean>(false);
 
-  const navigateLegal = (doc: LegalDoc | null) => {
-    setLegalDoc(doc);
-    const nextPath = doc ? `/${doc}` : "/";
-    if (window.location.pathname !== nextPath) {
-      window.history.pushState({}, "", nextPath);
+  const navigate = useCallback((to: string, replace = false) => {
+    const nextPath = normalizePathname(to);
+    setPathname(nextPath);
+    if (typeof window !== "undefined" && normalizePathname(window.location.pathname) !== nextPath) {
+      if (replace) window.history.replaceState({}, "", nextPath);
+      else window.history.pushState({}, "", nextPath);
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
-  };
+  }, []);
+
+  const navigateLegal = useCallback(
+    (doc: LegalDoc | null) => {
+      if (doc) navigate(`/${doc}`);
+      else navigate(currentUser ? "/dashboard" : "/", false);
+    },
+    [navigate, currentUser]
+  );
 
   useEffect(() => {
-    const onPopState = () => setLegalDoc(getLegalDocFromPath());
+    const onPopState = () => setPathname(normalizePathname(window.location.pathname));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
@@ -359,11 +387,67 @@ function AppGate() {
     }
   }, []);
 
+  // Web route synchronization & auth guards
   useEffect(() => {
-    if (currentUser && authInitialMode !== "signin") {
+    if (bootstrapping) return;
+
+    const wasAuthed = prevUserRef.current;
+    const isAuthed = Boolean(currentUser);
+    prevUserRef.current = isAuthed;
+
+    if (isAuthed && authInitialMode !== "signin") {
       setAuthInitialMode("signin");
     }
-  }, [currentUser, authInitialMode]);
+
+    if (isNative) return;
+
+    const isLegal = pathname === "/privacy" || pathname === "/terms";
+    if (isLegal) return;
+
+    // Google OAuth callback landed on /?oauth_code=... -> redirect to /dashboard once signed in
+    if (hadOAuthCodeRef.current && isAuthed) {
+      hadOAuthCodeRef.current = false;
+      navigate("/dashboard", true);
+      return;
+    }
+
+    // Signed out while authenticated (logout or lock-screen forgot password)
+    if (wasAuthed && !isAuthed) {
+      if (pendingForgotRef.current) {
+        pendingForgotRef.current = false;
+        setAuthInitialMode("recovery");
+        navigate("/login", true);
+      } else {
+        navigate("/", true);
+      }
+      return;
+    }
+
+    // Authenticated user on /login or /signup -> /dashboard
+    if (isAuthed && (pathname === "/login" || pathname === "/signup")) {
+      navigate("/dashboard", true);
+      return;
+    }
+
+    // Unauthenticated user attempting /dashboard -> /login
+    if (!isAuthed && pathname.startsWith("/dashboard")) {
+      setAuthInitialMode("signin");
+      navigate("/login", true);
+      return;
+    }
+
+    // Unknown paths
+    const isKnown =
+      pathname === "/" ||
+      pathname === "/login" ||
+      pathname === "/signup" ||
+      pathname.startsWith("/dashboard");
+    if (!isKnown) {
+      navigate(isAuthed ? "/dashboard" : "/", true);
+    }
+  }, [bootstrapping, currentUser, pathname, isNative, authInitialMode, navigate]);
+
+  const legalDoc = getLegalDocFromPath(pathname);
 
   // Public legal pages must render without authentication (for OAuth verification & users)
   if (legalDoc) {
@@ -378,12 +462,37 @@ function AppGate() {
     );
   }
 
+  // Web Landing Page at "/" (wait with splash only while completing Google OAuth callback)
+  if (!isNative && pathname === "/" && !(hadOAuthCodeRef.current && bootstrapping)) {
+    return (
+      <Suspense fallback={<LoadingScreen theme={loadLastTheme()} />}>
+        <LandingPage
+          isAuthenticated={Boolean(currentUser)}
+          onNavigateAuth={(mode) => {
+            setAuthInitialMode(mode);
+            navigate(mode === "signup" ? "/signup" : "/login");
+          }}
+          onOpenDashboard={() => navigate("/dashboard")}
+          onOpenLegal={(doc) => navigateLegal(doc)}
+        />
+      </Suspense>
+    );
+  }
+
   if (bootstrapping) {
     return <LoadingScreen theme={loadLastTheme()} />;
   }
 
   if (!currentUser) {
-    return <AuthPage initialMode={authInitialMode} onOpenLegal={(doc) => navigateLegal(doc)} />;
+    const routeMode: AuthMode =
+      !isNative && pathname === "/signup" ? "signup" : authInitialMode;
+    return (
+      <AuthPage
+        initialMode={routeMode}
+        onOpenLegal={(doc) => navigateLegal(doc)}
+        onBackToHome={!isNative ? () => navigate("/") : undefined}
+      />
+    );
   }
 
   if (pendingRecoveryCode) {
@@ -400,6 +509,7 @@ function AppGate() {
     return (
       <LockScreen
         onForgotPassword={() => {
+          pendingForgotRef.current = true;
           setAuthInitialMode("recovery");
           void signOut(currentUser.email);
         }}
