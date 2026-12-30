@@ -4,6 +4,7 @@ import type { CurrencyCode } from "../../types";
 import type { ProjectBreakdown, SeriesPoint } from "../../lib/analytics";
 import { formatCompactCurrency, formatCurrency, formatHours } from "../../lib/analytics";
 import { useApp } from "../../store/AppContext";
+import { AnimatedNumber } from "../ui/AnimatedNumber";
 
 export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
   items,
@@ -63,47 +64,57 @@ export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
               top3[0].amount > 0 ? Math.max(0.68, Math.sqrt(item.amount / top3[0].amount)) : 1;
             const radius = idx === 0 ? 74 : Math.max(38, Math.round(70 * ratio));
             const isHovered = hovered === item.projectId;
+            const dimmed = hovered !== null && !isHovered;
             return (
               <g
                 key={item.projectId}
-                className="cursor-pointer transition-transform duration-200"
+                className="cursor-pointer chart-bubble-in"
                 style={{
                   transformOrigin: `${slot.cx}px ${slot.cy}px`,
-                  transform: isHovered ? "scale(1.05)" : "scale(1)",
+                  animationDelay: `${idx * 90}ms`,
                 }}
                 onMouseEnter={() => setHovered(item.projectId)}
                 onMouseLeave={() => setHovered(null)}
               >
-                <circle
-                  cx={slot.cx}
-                  cy={slot.cy}
-                  r={radius}
-                  fill={slot.fill}
-                  stroke="var(--t-surface)"
-                  strokeWidth="3"
-                />
-                <text
-                  x={slot.cx}
-                  y={slot.cy - 2}
-                  textAnchor="middle"
-                  fill={slot.text}
-                  fontSize={idx === 0 ? 25 : idx === 1 ? 20 : 16}
-                  fontWeight="700"
-                  className="tabular-nums"
+                <g
+                  style={{
+                    transformOrigin: `${slot.cx}px ${slot.cy}px`,
+                    transform: isHovered ? "scale(1.06)" : dimmed ? "scale(0.96)" : "scale(1)",
+                    opacity: dimmed ? 0.6 : 1,
+                    transition: "transform 220ms cubic-bezier(0.22,1.28,0.36,1), opacity 200ms ease",
+                  }}
                 >
-                  {formatCompactCurrency(item.amount, currency)}
-                </text>
-                <text
-                  x={slot.cx}
-                  y={slot.cy + (idx === 0 ? 18 : 15)}
-                  textAnchor="middle"
-                  fill={slot.text}
-                  fontSize={10}
-                  fontWeight="500"
-                  opacity={slot.text === "#FFFFFF" ? 0.78 : 0.7}
-                >
-                  {item.name.slice(0, 12)}
-                </text>
+                  <circle
+                    cx={slot.cx}
+                    cy={slot.cy}
+                    r={radius}
+                    fill={slot.fill}
+                    stroke="var(--t-surface)"
+                    strokeWidth="3"
+                  />
+                  <text
+                    x={slot.cx}
+                    y={slot.cy - 2}
+                    textAnchor="middle"
+                    fill={slot.text}
+                    fontSize={idx === 0 ? 25 : idx === 1 ? 20 : 16}
+                    fontWeight="700"
+                    className="tabular-nums"
+                  >
+                    {formatCompactCurrency(item.amount, currency)}
+                  </text>
+                  <text
+                    x={slot.cx}
+                    y={slot.cy + (idx === 0 ? 18 : 15)}
+                    textAnchor="middle"
+                    fill={slot.text}
+                    fontSize={10}
+                    fontWeight="500"
+                    opacity={slot.text === "#FFFFFF" ? 0.78 : 0.7}
+                  >
+                    {item.name.slice(0, 12)}
+                  </text>
+                </g>
               </g>
             );
           })}
@@ -142,10 +153,11 @@ export const BubbleBreakdownChart = memo(function BubbleBreakdownChart({
               style={{ backgroundColor: trackColor }}
             >
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="h-full rounded-full chart-progress-in transition-[width] duration-500"
                 style={{
                   width: `${Math.max(4, item.percent)}%`,
                   backgroundColor: barColors[idx],
+                  animationDelay: `${180 + idx * 80}ms`,
                 }}
               />
             </div>
@@ -206,6 +218,12 @@ export const DotMatrixChart = memo(function DotMatrixChart({ values }: { values:
                 cy={rowIdx * 15 + 7.5}
                 r={5}
                 fill={fill}
+                className={active ? "chart-dot-in" : undefined}
+                style={
+                  active
+                    ? { animationDelay: `${colIdx * 24 + fromBottom * 28}ms` }
+                    : undefined
+                }
               />
             );
           })
@@ -283,13 +301,21 @@ export const MonthlyAnalysisChart = memo(function MonthlyAnalysisChart({
           />
           <div>
             <div className="flex items-baseline gap-1 tabular-nums">
-              <span className="text-[28px] sm:text-[32px] font-bold leading-none tracking-tight">
-                {activePoint.efficiency}
-              </span>
+              <AnimatedNumber
+                value={activePoint.efficiency}
+                format={(n) => String(Math.round(n))}
+                duration={420}
+                className="text-[28px] sm:text-[32px] font-bold leading-none tracking-tight"
+              />
               <span className="text-xs font-medium text-[var(--t-hero-muted)]">%</span>
             </div>
-            <div className="text-[11px] font-medium text-[var(--t-hero-muted)] mt-1">
-              Target · {formatCurrency(activePoint.earnings, currency, 0)}
+            <div className="text-[11px] font-medium text-[var(--t-hero-muted)] mt-1 tabular-nums">
+              Target ·{" "}
+              <AnimatedNumber
+                value={activePoint.earnings}
+                format={(n) => formatCurrency(n, currency, 0)}
+                duration={420}
+              />
             </div>
           </div>
         </div>
@@ -301,9 +327,12 @@ export const MonthlyAnalysisChart = memo(function MonthlyAnalysisChart({
           />
           <div>
             <div className="flex items-baseline gap-1 tabular-nums">
-              <span className="text-[28px] sm:text-[32px] font-bold leading-none tracking-tight">
-                {formatHours(activePoint.hours)}
-              </span>
+              <AnimatedNumber
+                value={activePoint.hours}
+                format={(n) => formatHours(n)}
+                duration={420}
+                className="text-[28px] sm:text-[32px] font-bold leading-none tracking-tight"
+              />
             </div>
             <div className="text-[11px] font-medium text-[var(--t-hero-muted)] mt-1">
               Billable Duration
@@ -327,49 +356,53 @@ export const MonthlyAnalysisChart = memo(function MonthlyAnalysisChart({
             </pattern>
           </defs>
 
-          {series.map((point, idx) => {
-            const xBase = idx * 78 + 20;
-            const isSelected = point.key === activePoint.key;
-            const earnH = Math.max(16, Math.round((point.earnings / maxEarn) * 116));
-            const hrsH = Math.max(16, Math.round((point.hours / maxHours) * 100));
-            return (
-              <g
-                key={point.key}
-                onClick={() => setSelectedKey(point.key)}
-                className="cursor-pointer group"
-              >
-                <rect
-                  x={xBase}
-                  y={128 - earnH}
-                  width="22"
-                  height={earnH}
-                  rx="11"
-                  fill={isSelected ? earnBarColor : `url(#${patternId})`}
-                  className="transition-all duration-300"
-                />
-                <rect
-                  x={xBase + 26}
-                  y={128 - hrsH}
-                  width="22"
-                  height={hrsH}
-                  rx="11"
-                  fill={isSelected ? hrsBarColor : `url(#${patternId})`}
-                  className="transition-all duration-300"
-                />
-                <text
-                  x={xBase + 24}
-                  y={149}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fontWeight={isSelected ? "700" : "500"}
-                  fill={isSelected ? labelActive : labelMuted}
+          <g key={mode}>
+            {series.map((point, idx) => {
+              const xBase = idx * 78 + 20;
+              const isSelected = point.key === activePoint.key;
+              const earnH = Math.max(16, Math.round((point.earnings / maxEarn) * 116));
+              const hrsH = Math.max(16, Math.round((point.hours / maxHours) * 100));
+              return (
+                <g
+                  key={point.key}
+                  onClick={() => setSelectedKey(point.key)}
+                  className="cursor-pointer group"
                 >
-                  {point.label}
-                  {isSelected ? " ↗" : ""}
-                </text>
-              </g>
-            );
-          })}
+                  <rect
+                    x={xBase}
+                    y={128 - earnH}
+                    width="22"
+                    height={earnH}
+                    rx="11"
+                    fill={isSelected ? earnBarColor : `url(#${patternId})`}
+                    className="chart-bar-rise transition-opacity duration-200 group-hover:opacity-90"
+                    style={{ animationDelay: `${idx * 45}ms` }}
+                  />
+                  <rect
+                    x={xBase + 26}
+                    y={128 - hrsH}
+                    width="22"
+                    height={hrsH}
+                    rx="11"
+                    fill={isSelected ? hrsBarColor : `url(#${patternId})`}
+                    className="chart-bar-rise transition-opacity duration-200 group-hover:opacity-90"
+                    style={{ animationDelay: `${idx * 45 + 35}ms` }}
+                  />
+                  <text
+                    x={xBase + 24}
+                    y={149}
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight={isSelected ? "700" : "500"}
+                    fill={isSelected ? labelActive : labelMuted}
+                  >
+                    {point.label}
+                    {isSelected ? " ↗" : ""}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
         </svg>
       </div>
     </div>

@@ -409,7 +409,7 @@ export function AppShell({
     <>
       <div className="fixed inset-0 z-30" onClick={() => setAccountMenuOpen(false)} />
       <div
-        className={`absolute ${alignClass} mt-2 z-40 w-64 rounded-[20px] bg-[var(--t-surface)] p-3 shadow-xl border border-[var(--t-border)] flex flex-col gap-2 text-[var(--t-ink)]`}
+        className={`absolute ${alignClass} mt-2 z-40 w-64 rounded-[20px] bg-[var(--t-surface)] p-3 shadow-xl border border-[var(--t-border)] flex flex-col gap-2 text-[var(--t-ink)] animate-popover-in`}
       >
         <div className="flex items-center gap-2.5 px-2 py-1.5 border-b border-[var(--t-divider)] pb-2.5">
           <div
@@ -712,7 +712,7 @@ export function AppShell({
               {bellOpen && (
                 <>
                   <div className="fixed inset-0 z-30" onClick={() => setBellOpen(false)} />
-                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-[var(--t-surface)] p-4 shadow-xl border border-[var(--t-border)] flex flex-col gap-3">
+                  <div className="absolute right-0 mt-2 z-40 w-72 rounded-[20px] bg-[var(--t-surface)] p-4 shadow-xl border border-[var(--t-border)] flex flex-col gap-3 animate-popover-in">
                     <div className="text-xs font-bold uppercase tracking-wide text-[var(--t-muted)]">
                       Alerts
                     </div>
@@ -754,7 +754,9 @@ export function AppShell({
         </div>
 
         {/* Page Content */}
-        <div className="flex-1 min-w-0">{children}</div>
+        <div key={activeTab} className="flex-1 min-w-0 animate-page-in">
+          {children}
+        </div>
       </main>
 
       {/* Mobile Bottom Nav */}
@@ -801,11 +803,11 @@ export function AppShell({
       {/* Mobile More Drawer */}
       {moreOpen && (
         <div
-          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50"
+          className="md:hidden fixed inset-0 z-40 flex items-end bg-black/50 animate-backdrop-in"
           onClick={() => setMoreOpen(false)}
         >
           <div
-            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)]"
+            className="w-full rounded-t-[28px] bg-[var(--t-shell)] text-[var(--t-shell-ink)] p-5 pb-8 flex flex-col gap-2 border-t border-[var(--t-shell-border)] animate-drawer-up"
             onClick={(e) => e.stopPropagation()}
           >
             {(

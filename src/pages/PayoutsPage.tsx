@@ -65,7 +65,7 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
         <div className="flex items-center gap-2">
           <button
             onClick={onOpenImport}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] transition-colors cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             Import
@@ -73,7 +73,7 @@ export function PayoutsPage({ onOpenImport }: PayoutsPageProps) {
 
           <button
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] transition-colors cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-accent-soft)] hover:text-[var(--t-accent-soft-ink)] px-4 py-2 text-xs font-semibold text-[var(--t-ink)] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV

@@ -201,7 +201,7 @@ export function TimerPage() {
             <button
               onClick={handleStart}
               disabled={!draftProjectId}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 disabled:opacity-40 px-7 py-3 text-sm font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
+              className="btn-primary inline-flex items-center gap-2 rounded-full bg-[var(--t-hero-accent)] hover:opacity-90 disabled:opacity-40 px-7 py-3 text-sm font-bold text-[var(--t-hero-accent-ink)] cursor-pointer"
             >
               <Play className="h-4 w-4 fill-current" />
               Start Session

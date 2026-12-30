@@ -496,11 +496,11 @@ export function ChatPage({
       {/* Mobile History Drawer */}
       {mobileDrawerOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 flex bg-black/50"
+          className="lg:hidden fixed inset-0 z-50 flex bg-black/50 animate-backdrop-in"
           onClick={() => setMobileDrawerOpen(false)}
         >
           <div
-            className="w-[290px] max-w-[85vw] h-full bg-[var(--t-surface)] border-r border-[var(--t-border)] p-4 flex flex-col gap-2"
+            className="w-[290px] max-w-[85vw] h-full bg-[var(--t-surface)] border-r border-[var(--t-border)] p-4 flex flex-col gap-2 animate-drawer-left"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">

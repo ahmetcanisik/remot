@@ -109,8 +109,14 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px] animate-backdrop-in"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-[460px] rounded-[24px] bg-[var(--t-surface)] border border-[var(--t-border)] p-6 shadow-2xl animate-modal-in"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-bold text-[var(--t-ink)]">
             {editingProject ? "Edit Project" : "Add Project"}
@@ -291,7 +297,7 @@ export function ProjectModal({ open, onClose, editingProject }: ProjectModalProp
             </button>
             <button
               type="submit"
-              className="rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
+              className="btn-primary rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-6 py-2.5 text-sm font-semibold text-[var(--t-primary-ink)] cursor-pointer"
             >
               {editingProject ? "Save" : "Add"}
             </button>

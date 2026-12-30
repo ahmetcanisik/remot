@@ -98,7 +98,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
         <div className="flex items-center gap-2">
           <button
             onClick={onOpenImport}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-surface)] border border-[var(--t-card-border)] hover:bg-[var(--t-surface-hover)] px-4 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-ink)] cursor-pointer"
           >
             <Upload className="h-3.5 w-3.5" />
             Import
@@ -106,7 +106,7 @@ export function TasksPage({ searchQuery, onAddLog, onEditLog, onOpenImport }: Ta
 
           <button
             onClick={onAddLog}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-primary-ink)] cursor-pointer"
+            className="btn-primary inline-flex items-center gap-1.5 rounded-full bg-[var(--t-primary)] hover:bg-[var(--t-primary-hover)] px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[var(--t-primary-ink)] cursor-pointer"
           >
             <Plus className="h-4 w-4" />
             Log Work

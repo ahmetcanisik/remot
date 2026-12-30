@@ -138,7 +138,7 @@ export function ThemedSelect({
           ref={listboxRef}
           id={listboxId}
           role="listbox"
-          className={`absolute left-0 right-0 mt-2 z-50 max-h-64 overflow-y-auto rounded-2xl border p-1.5 shadow-2xl ${
+          className={`absolute left-0 right-0 mt-2 z-50 max-h-64 overflow-y-auto smooth-scroll rounded-2xl border p-1.5 shadow-2xl animate-popover-in ${
             isHero
               ? "bg-[var(--t-hero-bg)] border-[var(--t-hero-muted)]/25 text-[var(--t-hero-ink)]"
               : "bg-[var(--t-surface)] border-[var(--t-border)] text-[var(--t-ink)]"

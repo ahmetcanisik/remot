@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useApp } from "../store/AppContext";
 import { computeOverviewMetrics, formatCurrency, formatHours } from "../lib/analytics";
+import { AnimatedNumber } from "../components/ui/AnimatedNumber";
 
 export function AnalyticsPage() {
   const { state } = useApp();
@@ -95,16 +96,18 @@ export function AnalyticsPage() {
             </span>
           </div>
           <div className="flex items-baseline gap-2 mt-4 tabular-nums">
-            <span className="text-3xl sm:text-4xl font-bold">
-              {formatCurrency(monthMetrics.totalEarnings, state.settings.currency, 0)}
-            </span>
+            <AnimatedNumber
+              value={monthMetrics.totalEarnings}
+              format={(n) => formatCurrency(n, state.settings.currency, 0)}
+              className="text-3xl sm:text-4xl font-bold"
+            />
             <span className="text-xs text-[var(--t-hero-muted)]">
               / {formatCurrency(state.settings.monthlyGoal, state.settings.currency, 0)}
             </span>
           </div>
           <div className="h-3 w-full rounded-full bg-[var(--t-hero-control)] mt-5 overflow-hidden">
             <div
-              className="h-full rounded-full bg-[var(--t-hero-accent)] transition-all duration-500"
+              className="h-full rounded-full bg-[var(--t-hero-accent)] chart-progress-in transition-[width] duration-500"
               style={{ width: `${monthGoalPct}%` }}
             />
           </div>
@@ -124,17 +127,20 @@ export function AnalyticsPage() {
             </span>
           </div>
           <div className="flex items-baseline gap-2 mt-4 tabular-nums">
-            <span className="text-3xl sm:text-4xl font-bold text-[var(--t-ink)]">
-              {formatHours(weekMetrics.totalHours)}
-            </span>
+            <AnimatedNumber
+              value={weekMetrics.totalHours}
+              format={(n) => formatHours(n)}
+              className="text-3xl sm:text-4xl font-bold text-[var(--t-ink)]"
+            />
             <span className="text-xs text-[var(--t-muted)]">/ {state.settings.weeklyHoursGoal}h</span>
           </div>
           <div className="h-3 w-full rounded-full bg-[var(--t-divider)] mt-5 overflow-hidden">
             <div
-              className="h-full rounded-full transition-all duration-500"
+              className="h-full rounded-full chart-progress-in transition-[width] duration-500"
               style={{
                 width: `${weekHoursPct}%`,
                 backgroundColor: isNordic ? "#2E7D61" : "#B8B3F7",
+                animationDelay: "120ms",
               }}
             />
           </div>
@@ -162,10 +168,11 @@ export function AnalyticsPage() {
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-[var(--t-divider)] overflow-hidden">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-full chart-progress-in"
                       style={{
                         width: `${Math.max(4, s.pct)}%`,
                         backgroundColor: barColors[idx % barColors.length],
+                        animationDelay: `${idx * 65}ms`,
                       }}
                     />
                   </div>
@@ -195,10 +202,11 @@ export function AnalyticsPage() {
                     </div>
                     <div className="h-2.5 w-full rounded-full bg-[var(--t-divider)] overflow-hidden">
                       <div
-                        className="h-full rounded-full"
+                        className="h-full rounded-full chart-progress-in"
                         style={{
                           width: `${Math.max(6, Math.round((b.effectiveRate / maxRate) * 100))}%`,
                           backgroundColor: barColors[idx % barColors.length],
+                          animationDelay: `${idx * 65}ms`,
                         }}
                       />
                     </div>
